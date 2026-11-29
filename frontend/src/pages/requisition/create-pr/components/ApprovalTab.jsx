@@ -145,11 +145,10 @@ export default function ApprovalTab({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <div
-            className={`p-2.5 rounded-xl border ${
-              isDark
+            className={`p-2.5 rounded-xl border ${isDark
                 ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'
                 : 'bg-cyan-50 border-cyan-200 text-cyan-600'
-            }`}
+              }`}
           >
             <ShieldCheck className="w-5 h-5" />
           </div>
@@ -159,11 +158,10 @@ export default function ApprovalTab({
                 Approval Workflow
               </h3>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
-                  isDark
+                className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${isDark
                     ? 'bg-slate-800 text-cyan-400 border-slate-700'
                     : 'bg-slate-100 text-cyan-700 border-slate-200'
-                }`}
+                  }`}
               >
                 {authorizers.length} {authorizers.length === 1 ? 'Stage' : 'Stages'}
               </span>
@@ -179,11 +177,10 @@ export default function ApprovalTab({
             type="button"
             onClick={loadAuthorizers}
             disabled={loading}
-            className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-medium flex items-center gap-2 transition-all cursor-pointer ${
-              isDark
+            className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-medium flex items-center gap-2 transition-all cursor-pointer ${isDark
                 ? 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
                 : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900'
-            }`}
+              }`}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
             <span>Refresh</span>
@@ -194,11 +191,10 @@ export default function ApprovalTab({
       {/* Error Message */}
       {error && (
         <div
-          className={`p-4 rounded-xl border flex items-center gap-3 text-xs font-mono ${
-            isDark
+          className={`p-4 rounded-xl border flex items-center gap-3 text-xs font-mono ${isDark
               ? 'bg-rose-950/20 border-rose-500/30 text-rose-400'
               : 'bg-rose-50 border-rose-200 text-rose-700'
-          }`}
+            }`}
         >
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{error}</span>
@@ -211,9 +207,8 @@ export default function ApprovalTab({
           {[1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className={`p-5 rounded-2xl border animate-pulse space-y-4 ${
-                isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50/70 border-slate-200'
-              }`}
+              className={`p-5 rounded-2xl border animate-pulse space-y-4 ${isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50/70 border-slate-200'
+                }`}
             >
               <div className="flex justify-between items-center">
                 <div className="h-5 w-20 bg-slate-700/40 rounded-full" />
@@ -236,16 +231,14 @@ export default function ApprovalTab({
       {/* Empty State */}
       {!loading && authorizers.length === 0 && (
         <div
-          className={`p-8 sm:p-12 rounded-2xl border text-center font-mono ${
-            isDark ? 'bg-slate-900/40 border-slate-800' : 'bg-slate-50/60 border-slate-200'
-          }`}
+          className={`p-8 sm:p-12 rounded-2xl border text-center font-mono ${isDark ? 'bg-slate-900/40 border-slate-800' : 'bg-slate-50/60 border-slate-200'
+            }`}
         >
           <div
-            className={`w-14 h-14 mx-auto mb-4 rounded-2xl border flex items-center justify-center shadow-lg ${
-              isDark
+            className={`w-14 h-14 mx-auto mb-4 rounded-2xl border flex items-center justify-center shadow-lg ${isDark
                 ? 'bg-slate-800/80 border-slate-700 text-slate-400'
                 : 'bg-white border-slate-200 text-slate-500 shadow-slate-200/50'
-            }`}
+              }`}
           >
             <ShieldCheck className="w-7 h-7 text-cyan-400" />
           </div>
@@ -262,31 +255,28 @@ export default function ApprovalTab({
       {authorizers.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 font-mono">
           {authorizers.map((item, index) => {
-            const badge = getStatusBadge(item.approval_doc_status, item.status_label);
+            const badge = getStatusBadge(item.doc_status, item.status_label);
             const dt = formatDateTime(item.updated);
             const hasUpdated = item.updated && dt.date !== '-';
 
             return (
               <div
                 key={item.id || index}
-                className={`relative rounded-2xl border p-5 transition-all duration-200 shadow-sm flex flex-col justify-between ${
-                  badge.cardBorder
-                } ${
-                  isDark
+                className={`relative rounded-2xl border p-5 transition-all duration-200 shadow-sm flex flex-col justify-between ${badge.cardBorder
+                  } ${isDark
                     ? 'bg-slate-900/80 shadow-slate-950/40'
                     : 'bg-white shadow-slate-100'
-                }`}
+                  }`}
               >
                 <div>
                   {/* Card Header: Sequence & Status */}
                   <div className="flex items-center justify-between gap-2 mb-3.5">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase border ${
-                          isDark
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[10px] font-bold tracking-wider uppercase border ${isDark
                             ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
                             : 'bg-cyan-50 text-cyan-700 border-cyan-200'
-                        }`}
+                          }`}
                       >
                         Sequence #{item.sequence || index + 1}
                       </span>
@@ -304,11 +294,10 @@ export default function ApprovalTab({
                   {/* Function Title (e.g. Checked By, Approved By, Legalized By) */}
                   <div className="flex items-center gap-2 mb-4">
                     <div
-                      className={`p-2 rounded-xl border ${
-                        isDark
+                      className={`p-2 rounded-xl border ${isDark
                           ? 'bg-slate-800/80 border-slate-700/80'
                           : 'bg-slate-100 border-slate-200'
-                      }`}
+                        }`}
                     >
                       {getFunctionIcon(item.name)}
                     </div>
@@ -324,22 +313,20 @@ export default function ApprovalTab({
 
                   {/* Approver Person Information */}
                   <div
-                    className={`p-3.5 rounded-xl border mb-4 ${
-                      isDark
+                    className={`p-3.5 rounded-xl border mb-4 ${isDark
                         ? 'bg-slate-950/40 border-slate-800/80'
                         : 'bg-slate-50/80 border-slate-200/80'
-                    }`}
+                      }`}
                   >
                     <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 dark:text-slate-500 mb-2">
                       Authorized User
                     </div>
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs uppercase border ${
-                          isDark
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs uppercase border ${isDark
                             ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
                             : 'bg-cyan-100 text-cyan-800 border-cyan-200'
-                        }`}
+                          }`}
                       >
                         {item.user_name ? (
                           item.user_name.slice(0, 2)
@@ -367,11 +354,10 @@ export default function ApprovalTab({
                   {/* Description / Comments (if present) */}
                   {item.description && (
                     <div
-                      className={`p-3 rounded-xl border mb-4 text-[11px] ${
-                        isDark
+                      className={`p-3 rounded-xl border mb-4 text-[11px] ${isDark
                           ? 'bg-slate-950/30 border-slate-800/60 text-slate-300'
                           : 'bg-slate-100/60 border-slate-200 text-slate-700'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase font-bold mb-1">
                         <FileText className="w-3 h-3 text-cyan-400" />
@@ -384,9 +370,8 @@ export default function ApprovalTab({
 
                 {/* Footer: Date & Time of Approval (Updated) */}
                 <div
-                  className={`pt-3 border-t flex items-center justify-between text-[11px] ${
-                    isDark ? 'border-slate-800/80 text-slate-400' : 'border-slate-200 text-slate-500'
-                  }`}
+                  className={`pt-3 border-t flex items-center justify-between text-[11px] ${isDark ? 'border-slate-800/80 text-slate-400' : 'border-slate-200 text-slate-500'
+                    }`}
                 >
                   <div className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-cyan-400" />

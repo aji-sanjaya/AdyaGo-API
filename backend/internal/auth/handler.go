@@ -92,7 +92,10 @@ func (h *Handler) Login(c *gin.Context) {
 }
 
 func (h *Handler) GetClients(c *gin.Context) {
-	clients, err := h.service.GetClients()
+	userIDStr := c.Query("user_id")
+	userID, _ := strconv.Atoi(userIDStr)
+
+	clients, err := h.service.GetClients(userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -111,10 +114,25 @@ func (h *Handler) GetRoles(c *gin.Context) {
 	clientIDStr := c.Query("client_id")
 	userIDStr := c.Query("user_id")
 
-	clientID, _ := strconv.Atoi(clientIDStr)
-	userID, _ := strconv.Atoi(userIDStr)
+	if clientIDStr == "" || userIDStr == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"data":    []LookupOption{},
+		})
+		return
+	}
 
-	if clientID == 0 || userID == 0 {
+	clientID, err := strconv.Atoi(clientIDStr)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"data":    []LookupOption{},
+		})
+		return
+	}
+
+	userID, err := strconv.Atoi(userIDStr)
+	if err != nil || userID == 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
 			"data":    []LookupOption{},

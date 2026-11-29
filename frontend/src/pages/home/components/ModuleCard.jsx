@@ -1,80 +1,316 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { 
   LayoutDashboard, ShoppingCart, Briefcase, FolderKanban, 
-  Banknote, CheckSquare, Calculator, Warehouse 
+  Banknote, CheckSquare, Calculator, Warehouse, ArrowRight,
+  Boxes, ShieldCheck, TrendingUp, Layers, ChevronRight
 } from 'lucide-react';
 
-export default function ModuleCard({ menu, isDark, onOpen }) {
-  const getMenuIcon = (iconName, menuName) => {
-    const name = (iconName || '').toLowerCase();
-    const title = (menuName || '').toLowerCase();
+// Get visual metadata based on module name & icon
+export const getModuleTheme = (menuName = '', iconName = '') => {
+  const name = menuName.toLowerCase();
+  const icon = iconName.toLowerCase();
 
-    if (name.includes('shop') || title.includes('procurement')) return <ShoppingCart className="w-6 h-6" />;
-    if (name.includes('briefcase') || title.includes('approval')) return <Briefcase className="w-6 h-6" />;
-    if (name.includes('folder') || title.includes('report')) return <FolderKanban className="w-6 h-6" />;
-    if (name.includes('cash') || title.includes('finance')) return <Banknote className="w-6 h-6" />;
-    if (name.includes('calc') || title.includes('fa')) return <Calculator className="w-6 h-6" />;
-    if (name.includes('ware') || title.includes('ware') || title.includes('pick')) return <Warehouse className="w-6 h-6" />;
-    if (name.includes('task') || title.includes('sales')) return <CheckSquare className="w-6 h-6" />;
+  if (name.includes('procurement') || icon.includes('shop')) {
+    return {
+      gradient: 'from-indigo-500 via-indigo-600 to-violet-600',
+      lightBg: 'bg-indigo-50/90 text-indigo-600 border-indigo-200/80',
+      darkBg: 'bg-indigo-950/60 text-indigo-400 border-indigo-500/30',
+      accentColor: 'indigo',
+      badgeBgLight: 'bg-indigo-100 text-indigo-700',
+      badgeBgDark: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(99,102,241,0.25)]',
+      borderGlow: 'hover:border-indigo-500/50',
+      Icon: ShoppingCart,
+      category: 'Procurement',
+    };
+  }
 
-    return <LayoutDashboard className="w-6 h-6" />;
+  if (name.includes('approval') || icon.includes('briefcase')) {
+    return {
+      gradient: 'from-amber-500 via-orange-500 to-rose-500',
+      lightBg: 'bg-amber-50/90 text-amber-600 border-amber-200/80',
+      darkBg: 'bg-amber-950/60 text-amber-400 border-amber-500/30',
+      accentColor: 'amber',
+      badgeBgLight: 'bg-amber-100 text-amber-800',
+      badgeBgDark: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(245,158,11,0.25)]',
+      borderGlow: 'hover:border-amber-500/50',
+      Icon: Briefcase,
+      category: 'Approvals',
+      pulseBadge: true,
+    };
+  }
+
+  if (name.includes('report') || icon.includes('folder')) {
+    return {
+      gradient: 'from-purple-500 via-violet-600 to-fuchsia-600',
+      lightBg: 'bg-purple-50/90 text-purple-600 border-purple-200/80',
+      darkBg: 'bg-purple-950/60 text-purple-400 border-purple-500/30',
+      accentColor: 'purple',
+      badgeBgLight: 'bg-purple-100 text-purple-700',
+      badgeBgDark: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(168,85,247,0.25)]',
+      borderGlow: 'hover:border-purple-500/50',
+      Icon: FolderKanban,
+      category: 'Reports',
+    };
+  }
+
+  if (name.includes('finance') || icon.includes('cash') || icon.includes('bank')) {
+    return {
+      gradient: 'from-emerald-500 via-teal-600 to-green-600',
+      lightBg: 'bg-emerald-50/90 text-emerald-600 border-emerald-200/80',
+      darkBg: 'bg-emerald-950/60 text-emerald-400 border-emerald-500/30',
+      accentColor: 'emerald',
+      badgeBgLight: 'bg-emerald-100 text-emerald-700',
+      badgeBgDark: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(16,185,129,0.25)]',
+      borderGlow: 'hover:border-emerald-500/50',
+      Icon: Banknote,
+      category: 'Finance',
+    };
+  }
+
+  if (name.includes('sales') || icon.includes('task')) {
+    return {
+      gradient: 'from-sky-500 via-blue-600 to-indigo-600',
+      lightBg: 'bg-sky-50/90 text-sky-600 border-sky-200/80',
+      darkBg: 'bg-sky-950/60 text-sky-400 border-sky-500/30',
+      accentColor: 'sky',
+      badgeBgLight: 'bg-sky-100 text-sky-700',
+      badgeBgDark: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(14,165,233,0.25)]',
+      borderGlow: 'hover:border-sky-500/50',
+      Icon: CheckSquare,
+      category: 'Sales',
+    };
+  }
+
+  if (name.includes('warehouse') || name.includes('pick') || icon.includes('ware')) {
+    return {
+      gradient: 'from-cyan-500 via-teal-600 to-emerald-600',
+      lightBg: 'bg-cyan-50/90 text-cyan-600 border-cyan-200/80',
+      darkBg: 'bg-cyan-950/60 text-cyan-400 border-cyan-500/30',
+      accentColor: 'cyan',
+      badgeBgLight: 'bg-cyan-100 text-cyan-700',
+      badgeBgDark: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(6,182,212,0.25)]',
+      borderGlow: 'hover:border-cyan-500/50',
+      Icon: Warehouse,
+      category: 'Warehouse',
+    };
+  }
+
+  if (name.includes('fa') || name.includes('fixed') || icon.includes('calc')) {
+    return {
+      gradient: 'from-rose-500 via-pink-600 to-rose-700',
+      lightBg: 'bg-rose-50/90 text-rose-600 border-rose-200/80',
+      darkBg: 'bg-rose-950/60 text-rose-400 border-rose-500/30',
+      accentColor: 'rose',
+      badgeBgLight: 'bg-rose-100 text-rose-700',
+      badgeBgDark: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+      glow: 'group-hover:shadow-[0_12px_30px_rgba(244,63,94,0.25)]',
+      borderGlow: 'hover:border-rose-500/50',
+      Icon: Calculator,
+      category: 'Fixed Assets',
+    };
+  }
+
+  // Default: Dashboard / Operational Module
+  return {
+    gradient: 'from-blue-500 via-indigo-600 to-cyan-500',
+    lightBg: 'bg-blue-50/90 text-blue-600 border-blue-200/80',
+    darkBg: 'bg-blue-950/60 text-blue-400 border-blue-500/30',
+    accentColor: 'blue',
+    badgeBgLight: 'bg-blue-100 text-blue-700',
+    badgeBgDark: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+    glow: 'group-hover:shadow-[0_12px_30px_rgba(59,130,246,0.25)]',
+    borderGlow: 'hover:border-blue-500/50',
+    Icon: LayoutDashboard,
+    category: 'Dashboard',
   };
+};
 
+export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) {
+  const theme = getModuleTheme(menu.name, menu.icon || '');
+  const IconComponent = theme.Icon;
+
+  // Render Compact List Item Mode
+  if (viewMode === 'list') {
+    return (
+      <motion.div
+        layout
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ duration: 0.2 }}
+        whileHover={{ x: 3, transition: { duration: 0.15 } }}
+        whileTap={{ scale: 0.985 }}
+        onClick={() => onOpen(menu)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(menu); }}
+        className={`group relative overflow-hidden rounded-2xl border p-3.5 sm:p-4 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+          isDark
+            ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:bg-slate-850 hover:shadow-lg`
+            : `bg-white border-slate-200/90 ${theme.borderGlow} hover:bg-slate-50/80 hover:shadow-md`
+        }`}
+      >
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+          {/* Compact Icon */}
+          <div
+            className={`w-11 h-11 flex-shrink-0 rounded-xl border flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
+              isDark ? theme.darkBg : theme.lightBg
+            }`}
+          >
+            <IconComponent className="w-5 h-5" />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h4 className={`text-sm sm:text-base font-bold tracking-tight truncate ${
+                isDark ? 'text-white group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-indigo-600'
+              } transition-colors`}>
+                {menu.name}
+              </h4>
+              {theme.pulseBadge && (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+                </span>
+              )}
+            </div>
+            {menu.description && (
+              <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`}>
+                {menu.description}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Right Info: Sub-items & Action */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {menu.sub_items_count > 0 && (
+            <span
+              className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-mono font-semibold border ${
+                isDark ? theme.badgeBgDark : theme.badgeBgLight
+              }`}
+            >
+              <Layers className="w-3 h-3 opacity-70" />
+              {menu.sub_items_count} items
+            </span>
+          )}
+          <div
+            className={`w-8 h-8 rounded-lg flex items-center justify-center border transition-all duration-200 group-hover:translate-x-0.5 ${
+              isDark
+                ? 'bg-slate-800/80 border-slate-700/60 text-slate-300 group-hover:bg-cyan-500/20 group-hover:text-cyan-300 group-hover:border-cyan-500/40'
+                : 'bg-slate-100 border-slate-200 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600 group-hover:border-indigo-200'
+            }`}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // Render Modern App Launcher Grid Mode (Bento Style with Motion Physics)
   return (
-    <div
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 15, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.92 }}
+      transition={{ duration: 0.28, ease: 'easeOut' }}
+      whileHover={{ y: -6, transition: { duration: 0.2, ease: 'easeOut' } }}
+      whileTap={{ scale: 0.975 }}
       onClick={() => onOpen(menu)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(menu); }}
-      className={`group relative overflow-hidden rounded-3xl border p-6 transition-all duration-300 cursor-pointer ${
+      className={`group relative overflow-hidden rounded-3xl border p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between ${
         isDark
-          ? 'bg-slate-900/80 border-slate-800/80 hover:border-cyan-500/50 hover:shadow-[0_15px_35px_rgba(8,11,20,0.8)]'
-          : 'bg-white border-slate-200 hover:border-indigo-400 hover:shadow-xl hover:shadow-indigo-500/10'
-      } hover:-translate-y-1`}
+          ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:shadow-[0_16px_36px_rgba(8,11,20,0.85)]`
+          : `bg-white border-slate-200/90 ${theme.borderGlow} hover:shadow-xl hover:shadow-slate-200/60`
+      }`}
     >
-      {/* Background Glow on hover */}
-      <div className="absolute right-0 top-0 h-32 w-32 translate-x-8 -translate-y-8 rounded-full bg-cyan-500/10 blur-2xl transition-transform duration-300 group-hover:scale-125 pointer-events-none" />
+      {/* Dynamic Ambient Background Glow */}
+      <div
+        className={`absolute -right-6 -top-6 w-36 h-36 rounded-full bg-gradient-to-br ${theme.gradient} opacity-0 group-hover:opacity-20 blur-2xl transition-all duration-500 pointer-events-none group-hover:scale-125`}
+      />
 
-      <div className="relative flex items-start gap-4">
-        <div
-          className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl transition-all duration-300 ${
-            isDark
-              ? 'bg-slate-950/80 border border-slate-800 text-cyan-400 group-hover:border-cyan-500/40 group-hover:text-cyan-300'
-              : 'bg-indigo-50 border border-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white'
-          }`}
-        >
-          {getMenuIcon(menu.icon, menu.name)}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h4 className={`text-base font-bold tracking-tight truncate ${
-              isDark ? 'text-white group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-indigo-600'
-            } transition-colors`}>
-              {menu.name}
-            </h4>
-            {menu.sub_items_count > 0 && (
-              <span
-                className={`inline-flex flex-shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
-                  isDark
-                    ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                    : 'bg-indigo-100 text-indigo-700'
-                }`}
-              >
-                {menu.sub_items_count}
+      {/* Top Section: Icon & Badges */}
+      <div>
+        <div className="flex items-start justify-between gap-3 mb-4">
+          {/* Glass Icon Squircle */}
+          <div
+            className={`relative flex h-13 w-13 sm:h-14 sm:w-14 flex-shrink-0 items-center justify-center rounded-2xl border transition-all duration-300 group-hover:scale-105 shadow-sm ${
+              isDark ? theme.darkBg : theme.lightBg
+            }`}
+          >
+            <IconComponent className="w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-300 group-hover:rotate-3" />
+            {theme.pulseBadge && (
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 border-2 border-slate-900" />
               </span>
             )}
           </div>
-          {menu.description && (
-            <p className={`mt-1.5 text-xs leading-relaxed line-clamp-2 ${
-              isDark ? 'text-slate-400' : 'text-slate-500'
-            }`}>
-              {menu.description}
-            </p>
+
+          {/* Sub-items Counter Badge */}
+          {menu.sub_items_count > 0 && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold border transition-transform duration-200 group-hover:scale-105 ${
+                isDark ? theme.badgeBgDark : theme.badgeBgLight
+              }`}
+            >
+              <Layers className="w-3 h-3 opacity-70" />
+              <span>{menu.sub_items_count} submenus</span>
+            </span>
           )}
         </div>
+
+        {/* Title & Description */}
+        <div className="space-y-1.5">
+          <h4
+            className={`text-base sm:text-lg font-bold tracking-tight line-clamp-1 transition-colors ${
+              isDark ? 'text-white group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-indigo-600'
+            }`}
+          >
+            {menu.name}
+          </h4>
+          <p
+            className={`text-xs leading-relaxed line-clamp-2 ${
+              isDark ? 'text-slate-400' : 'text-slate-500'
+            }`}
+          >
+            {menu.description || 'Access authorized business transactions and reporting interfaces.'}
+          </p>
+        </div>
       </div>
-    </div>
+
+      {/* Bottom Footer: Direct Launch Bar */}
+      <div
+        className={`mt-5 pt-3.5 border-t flex items-center justify-between text-xs font-mono font-semibold transition-colors ${
+          isDark
+            ? 'border-slate-800/80 text-slate-400 group-hover:text-cyan-400'
+            : 'border-slate-100 text-slate-500 group-hover:text-indigo-600'
+        }`}
+      >
+        <span className="text-[11px] uppercase tracking-wider opacity-80 group-hover:opacity-100">
+          Open Module
+        </span>
+        <div
+          className={`flex items-center justify-center w-6 h-6 rounded-lg transition-transform duration-300 group-hover:translate-x-1 ${
+            isDark
+              ? 'bg-slate-800/80 text-cyan-400'
+              : 'bg-indigo-50 text-indigo-600'
+          }`}
+        >
+          <ArrowRight className="w-3.5 h-3.5" />
+        </div>
+      </div>
+    </motion.div>
   );
 }
-

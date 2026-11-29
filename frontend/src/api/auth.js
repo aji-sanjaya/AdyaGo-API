@@ -8,8 +8,10 @@ export const authApi = {
   },
 
   // Lookup data for Context Selection
-  getClients: async () => {
-    const res = await api.get('/auth/clients');
+  getClients: async (userId) => {
+    const res = await api.get('/auth/clients', {
+      params: userId ? { user_id: userId } : {},
+    });
     return res.data;
   },
 

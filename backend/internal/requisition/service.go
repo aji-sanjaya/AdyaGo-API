@@ -249,7 +249,7 @@ func (s *Service) GetRequisitionDetail(requisitionID int) (*RequisitionDetail, e
 			(SELECT s.updated 
 			 FROM adw_requisitionauthorizerstatus s 
 			 WHERE s.m_requisition_id = r.m_requisition_id 
-			   AND s.approvaldocstatus IN ('AP', 'CO')
+			   AND s.docstatus IN ('AP', 'CO')
 			 ORDER BY s.sequence DESC, s.updated DESC 
 			 LIMIT 1) as approved_date
 		FROM m_requisition r
@@ -1556,7 +1556,7 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 			s.m_requisition_id,
 			s.sequence,
 			s.name,
-			s.approvaldocstatus,
+			s.docstatus,
 			COALESCE(s.description, '') as description,
 			s.updated,
 			s.ad_user_id,
@@ -1573,7 +1573,7 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 	}
 
 	for i := range list {
-		switch strings.ToUpper(strings.TrimSpace(list[i].ApprovalDocStatus)) {
+		switch strings.ToUpper(strings.TrimSpace(list[i].DocStatus)) {
 		case "AP":
 			list[i].StatusLabel = "Approved"
 		case "CO":
@@ -1593,8 +1593,8 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 		case "IN":
 			list[i].StatusLabel = "Invalid"
 		default:
-			if list[i].ApprovalDocStatus != "" {
-				list[i].StatusLabel = list[i].ApprovalDocStatus
+			if list[i].DocStatus != "" {
+				list[i].StatusLabel = list[i].DocStatus
 			} else {
 				list[i].StatusLabel = "Pending"
 			}
@@ -1671,13 +1671,13 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 
 	// 3. Check existing authorizer status records for this requisition
 	var existingAuthorizers []struct {
-		ID                int64   `gorm:"column:adw_requisitionauthorizerstatus_id"`
-		UserID            int64   `gorm:"column:ad_user_id"`
-		Sequence          float64 `gorm:"column:sequence"`
-		ApprovalDocStatus string  `gorm:"column:approvaldocstatus"`
+		ID        int64   `gorm:"column:adw_requisitionauthorizerstatus_id"`
+		UserID    int64   `gorm:"column:ad_user_id"`
+		Sequence  float64 `gorm:"column:sequence"`
+		DocStatus string  `gorm:"column:docstatus"`
 	}
 	s.db.DB.Raw(`
-		SELECT adw_requisitionauthorizerstatus_id, ad_user_id, sequence, approvaldocstatus
+		SELECT adw_requisitionauthorizerstatus_id, ad_user_id, sequence, docstatus
 		FROM adw_requisitionauthorizerstatus 
 		WHERE m_requisition_id = ? AND (isactive IS NULL OR isactive = 'Y')
 	`, requisitionID).Scan(&existingAuthorizers)
@@ -1685,7 +1685,7 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 	if len(existingAuthorizers) > 0 {
 		hasApproved := false
 		for _, ea := range existingAuthorizers {
-			st := strings.ToUpper(strings.TrimSpace(ea.ApprovalDocStatus))
+			st := strings.ToUpper(strings.TrimSpace(ea.DocStatus))
 			if st == "AP" || st == "CO" {
 				hasApproved = true
 				break
@@ -1712,7 +1712,7 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 		}
 
 		// Realign authorizers: remove unapproved ones before inserting new
-		_ = s.db.DB.Exec("DELETE FROM adw_requisitionauthorizerstatus WHERE m_requisition_id = ? AND approvaldocstatus IN ('IP', 'DR', '')", requisitionID)
+		_ = s.db.DB.Exec("DELETE FROM adw_requisitionauthorizerstatus WHERE m_requisition_id = ? AND docstatus IN ('IP', 'DR', '')", requisitionID)
 	}
 
 	// 4. Insert each authorizer into ADW_RequisitionAuthorizerStatus
@@ -1732,14 +1732,14 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 		}
 
 		payload := map[string]interface{}{
-			"M_Requisition_ID":  requisitionID,
-			"AD_Client_ID":      cID,
-			"AD_Org_ID":         oID,
-			"AD_User_ID":        auth.UserID,
-			"Name":              auth.Name,
-			"Sequence":          auth.Sequence,
-			"ApprovalDocStatus": "IP",
-			"IsActive":          true,
+			"M_Requisition_ID": requisitionID,
+			"AD_Client_ID":     cID,
+			"AD_Org_ID":        oID,
+			"AD_User_ID":       auth.UserID,
+			"Name":             auth.Name,
+			"Sequence":         auth.Sequence,
+			"DocStatus":        "IP",
+			"IsActive":         true,
 		}
 
 		apiSuccess := false
@@ -1763,7 +1763,7 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 					ad_user_id,
 					sequence,
 					name,
-					approvaldocstatus,
+					docstatus,
 					isactive,
 					created,
 					createdby,
@@ -1786,5 +1786,3 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 
 	return nil
 }
-
-

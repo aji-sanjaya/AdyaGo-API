@@ -168,7 +168,7 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
 
   // Resolve dynamic logo from AD_ClientInfo or fallback
   const clientLogo = requisition.logo_base64 || options.logo_base64 || options.logoBase64 || LOGO_ADW_BASE64;
-  
+
   // Calculate natural dimensions preserving aspect ratio (avoid stretched/squished appearance)
   let logoWidth = 34;
   let logoHeight = 16.8;
@@ -272,7 +272,7 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
   for (const auth of sortedAuthorizers) {
     const title = auth.name || 'Authorizer';
     const signerName = auth.user_name || auth.user_description || 'Authorized User';
-    const statusCode = (auth.approval_doc_status || auth.isapproved || '').toUpperCase();
+    const statusCode = (auth.doc_status || auth.isapproved || '').toUpperCase();
     const isApproved = statusCode === 'AP' || statusCode === 'CO';
     const isRejected = statusCode === 'RE';
     const updateDate = auth.updated || auth.updated_at;
@@ -630,7 +630,7 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
 
   for (let page = 1; page <= totalPages; page++) {
     doc.setPage(page);
-    
+
     // Draw Voucher Header (Company logo, title, metadata & description)
     drawPageHeader(page, totalPages);
 

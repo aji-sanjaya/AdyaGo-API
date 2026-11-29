@@ -179,5 +179,3 @@ func (s *Service) GetAuthorizedPaths(roleID int) ([]string, error) {
 
 	return paths, nil
 }
-
-

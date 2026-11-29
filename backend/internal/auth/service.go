@@ -81,14 +81,33 @@ func (s *Service) LoginInitial(req LoginRequest) (*LoginInitialResponse, error) 
 	}, nil
 }
 
-func (s *Service) GetClients() ([]LookupOption, error) {
+func (s *Service) GetClients(userID int) ([]LookupOption, error) {
 	var clients []LookupOption
-	err := s.db.DB.Raw(`
-		SELECT ad_client_id as id, name as text 
-		FROM ad_client 
-		WHERE isactive = 'Y' AND ad_client_id > 0 
-		ORDER BY name
-	`).Scan(&clients).Error
+	var err error
+
+	if userID > 0 {
+		err = s.db.DB.Raw(`
+			SELECT DISTINCT c.ad_client_id as id, c.name as text 
+			FROM ad_client c
+			JOIN ad_role r ON r.ad_client_id = c.ad_client_id
+			JOIN ad_user_roles ur ON ur.ad_role_id = r.ad_role_id
+			WHERE c.isactive = 'Y' 
+			  AND r.isactive = 'Y'
+			  AND ur.isactive = 'Y'
+			  AND ur.ad_user_id = ?
+			  AND c.ad_client_id > 0 
+			ORDER BY c.name
+		`, userID).Scan(&clients).Error
+	}
+
+	if len(clients) == 0 {
+		err = s.db.DB.Raw(`
+			SELECT ad_client_id as id, name as text 
+			FROM ad_client 
+			WHERE isactive = 'Y' AND ad_client_id > 0 
+			ORDER BY name
+		`).Scan(&clients).Error
+	}
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to retrieve client data: %w", err)
@@ -108,9 +127,10 @@ func (s *Service) GetRoles(userID, clientID int) ([]LookupOption, error) {
 		  AND ur.isactive = 'Y'
 		  AND u.isactive = 'Y'
 		  AND u.ad_user_id = ?
-		  AND r.ad_client_id IN (0, ?)
+		  AND r.ad_client_id = ?
+		  AND ur.ad_client_id = ?
 		ORDER BY r.name
-	`, userID, clientID).Scan(&roles).Error
+	`, userID, clientID, clientID).Scan(&roles).Error
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to retrieve role data: %w", err)

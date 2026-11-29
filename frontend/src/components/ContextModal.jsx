@@ -114,7 +114,8 @@ export default function ContextModal({ initialAuth, credentials: propCredentials
   // 1. Fetch Clients on Mount
   useEffect(() => {
     let isMounted = true;
-    authApi.getClients()
+    const resolvedUserId = user?.userId || user?.id;
+    authApi.getClients(resolvedUserId)
       .then((res) => {
         if (!isMounted) return;
         const list = (res.data || []).map((c) => ({
@@ -137,18 +138,19 @@ export default function ContextModal({ initialAuth, credentials: propCredentials
       });
 
     return () => { isMounted = false; };
-  }, []);
+  }, [user?.userId, user?.id]);
 
   // 2. Fetch Roles when Client changes
   useEffect(() => {
-    if (!selectedClient?.value || !user?.userId) {
+    const resolvedUserId = user?.userId || user?.id;
+    if (!selectedClient?.value || !resolvedUserId) {
       setRoles([]);
       setSelectedRole(null);
       return;
     }
 
     setLoadingRoles(true);
-    authApi.getRoles(user.userId, selectedClient.value)
+    authApi.getRoles(resolvedUserId, selectedClient.value)
       .then((res) => {
         const list = (res.data || []).map((r) => ({
           value: r.id,
@@ -167,18 +169,19 @@ export default function ContextModal({ initialAuth, credentials: propCredentials
       .finally(() => {
         setLoadingRoles(false);
       });
-  }, [selectedClient, user?.userId]);
+  }, [selectedClient?.value, user?.userId, user?.id]);
 
   // 3. Fetch Orgs when Role or Client changes
   useEffect(() => {
-    if (!selectedRole?.value || !selectedClient?.value || !user?.userId) {
+    const resolvedUserId = user?.userId || user?.id;
+    if (!selectedRole?.value || !selectedClient?.value || !resolvedUserId) {
       setOrgs([]);
       setSelectedOrg(null);
       return;
     }
 
     setLoadingOrgs(true);
-    authApi.getOrgs(user.userId, selectedClient.value, selectedRole.value)
+    authApi.getOrgs(resolvedUserId, selectedClient.value, selectedRole.value)
       .then((res) => {
         const list = (res.data || []).map((o) => ({
           value: o.id,
@@ -198,7 +201,7 @@ export default function ContextModal({ initialAuth, credentials: propCredentials
       .finally(() => {
         setLoadingOrgs(false);
       });
-  }, [selectedRole, selectedClient, user?.userId]);
+  }, [selectedRole?.value, selectedClient?.value, user?.userId, user?.id]);
 
   // 4. Fetch Warehouses when Org or Role changes
   useEffect(() => {
