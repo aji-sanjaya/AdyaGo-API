@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import ModuleLayout from '../../../layouts/ModuleLayout';
@@ -49,6 +50,27 @@ export default function DeliveryDashboardPage() {
   const topCustomers = data?.top_customers || [];
   const recentActivities = data?.recent_activities || [];
 
+  // Motion Variants for Staggered Orchestration
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.08,
+        delayChildren: 0.05,
+      },
+    },
+  };
+
+  const sectionVariants = {
+    hidden: { opacity: 0, y: 16 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.35, ease: 'easeOut' },
+    },
+  };
+
   return (
     <ModuleLayout pageTitle="Delivery Achievement Dashboard" rootMenuId={1000030} rootMenuName="Dashboard">
       {loading && !data ? (
@@ -57,17 +79,32 @@ export default function DeliveryDashboardPage() {
           subtext="Executing real-time shipment queries on Enterprise Core Engine"
         />
       ) : (
-        <div className="space-y-6 animate-fadeIn">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-6"
+        >
           {/* Top Header & Refresh Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <motion.div
+            variants={sectionVariants}
+            className={`p-5 rounded-3xl border backdrop-blur-xl transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              isDark
+                ? 'bg-slate-900/80 border-slate-800/90 shadow-[0_8px_24px_rgba(8,11,20,0.6)]'
+                : 'bg-white/95 border-slate-200/90 shadow-sm'
+            }`}
+          >
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-400">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-500 dark:text-emerald-400">
                   Live Enterprise Stream Connected
                 </span>
               </div>
-              <h1 className={`text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className={`text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 Delivery Achievement
               </h1>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -79,47 +116,58 @@ export default function DeliveryDashboardPage() {
               <span className={`text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Updated: {lastRefreshed.toLocaleTimeString()}
               </span>
-              <button
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={fetchData}
                 disabled={loading}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                   isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-sm'
+                    ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700 hover:text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 shadow-sm'
                 }`}
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-blue-400 ${loading ? 'animate-spin' : ''}`} />
                 <span>Sync</span>
-              </button>
+              </motion.button>
             </div>
-          </div>
+          </motion.div>
 
           {/* Error Banner */}
           {error && (
-            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center gap-3 text-xs font-mono">
+            <motion.div
+              variants={sectionVariants}
+              className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center gap-3 text-xs font-mono"
+            >
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{error}</span>
-            </div>
+            </motion.div>
           )}
 
           {/* KPI Metrics */}
-          <DeliveryKpiMetrics kpis={kpis} loading={loading} isDark={isDark} />
+          <motion.div variants={sectionVariants}>
+            <DeliveryKpiMetrics kpis={kpis} loading={loading} isDark={isDark} />
+          </motion.div>
 
           {/* Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <motion.div
+            variants={sectionVariants}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+          >
             <div className="lg:col-span-8">
               <ShipmentTrendChart shipmentTrend={shipmentTrend} isDark={isDark} />
             </div>
             <div className="lg:col-span-4">
               <TopDeliveryCustomersList topCustomers={topCustomers} isDark={isDark} />
             </div>
-          </div>
+          </motion.div>
 
           {/* Recent Shipments Table */}
-          <RecentShipmentsTable recentActivities={recentActivities} isDark={isDark} />
-        </div>
+          <motion.div variants={sectionVariants}>
+            <RecentShipmentsTable recentActivities={recentActivities} isDark={isDark} />
+          </motion.div>
+        </motion.div>
       )}
     </ModuleLayout>
   );
 }
-

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../../context/AuthContext';
 import LoginForm from '../../../components/LoginForm';
 import FeaturesShowcase from '../../../components/FeaturesShowcase';
@@ -48,12 +49,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.45 }}
+      className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+    >
       {/* Left Column: High-Tech Value Proposition Showcase */}
       <FeaturesShowcase />
 
       {/* Right Column: Modern High-Tech Glassmorphism Login Card */}
-      <div className="lg:col-span-5 flex justify-center">
+      <motion.div
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.45, delay: 0.1, ease: 'easeOut' }}
+        className="lg:col-span-5 flex justify-center"
+      >
         <LoginForm
           onSubmit={handleLoginSubmit}
           onLoginSuccess={handleLoginSubmit}
@@ -62,8 +73,7 @@ export default function LoginPage() {
           lockoutSeconds={lockoutSeconds}
           onLockoutExpire={handleLockoutExpire}
         />
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
-

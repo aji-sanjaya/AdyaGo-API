@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import {
   ShieldCheck,
   UserCheck,
@@ -14,6 +15,31 @@ import {
 } from 'lucide-react';
 import { requisitionApi } from '../../../../api/requisition';
 
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.08,
+      delayChildren: 0.05,
+    },
+  },
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 16, scale: 0.98 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      type: 'spring',
+      stiffness: 300,
+      damping: 24,
+    },
+  },
+};
+
 export default function ApprovalTab({
   targetId,
   isDark,
@@ -23,12 +49,12 @@ export default function ApprovalTab({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const loadAuthorizers = async () => {
+  const loadAuthorizers = async (forceSync = false) => {
     if (!targetId) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await requisitionApi.getAuthorizers(targetId);
+      const res = await requisitionApi.getAuthorizers(targetId, forceSync);
       if (res && res.data) {
         setAuthorizers(res.data);
         if (onTotalApprovalsChange) {
@@ -173,9 +199,11 @@ export default function ApprovalTab({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
             type="button"
-            onClick={loadAuthorizers}
+            onClick={() => loadAuthorizers(true)}
             disabled={loading}
             className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-medium flex items-center gap-2 transition-all cursor-pointer ${isDark
                 ? 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
@@ -184,7 +212,7 @@ export default function ApprovalTab({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
             <span>Refresh</span>
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -253,15 +281,22 @@ export default function ApprovalTab({
 
       {/* Cards Grid */}
       {authorizers.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 font-mono">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 font-mono"
+        >
           {authorizers.map((item, index) => {
             const badge = getStatusBadge(item.doc_status, item.status_label);
             const dt = formatDateTime(item.updated);
             const hasUpdated = item.updated && dt.date !== '-';
 
             return (
-              <div
+              <motion.div
                 key={item.id || index}
+                variants={cardVariants}
+                whileHover={{ y: -4, transition: { duration: 0.2, ease: 'easeOut' } }}
                 className={`relative rounded-2xl border p-5 transition-all duration-200 shadow-sm flex flex-col justify-between ${badge.cardBorder
                   } ${isDark
                     ? 'bg-slate-900/80 shadow-slate-950/40'
@@ -387,10 +422,10 @@ export default function ApprovalTab({
                     )}
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </div>
   );

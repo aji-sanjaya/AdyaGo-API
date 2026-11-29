@@ -25,6 +25,16 @@ export default function ReauthModal({ isOpen, onClose, onSuccess }) {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen && !loading) {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, loading, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
@@ -55,9 +65,19 @@ export default function ReauthModal({ isOpen, onClose, onSuccess }) {
     }
   };
 
-  const username = session?.user?.name || session?.user?.username || 'Current User';
-  const roleName = session?.contextDetails?.roleName || session?.roleName || 'Active Role';
-  const clientName = session?.contextDetails?.clientName || session?.clientName || 'Active Client';
+  const username =
+    session?.user?.name ||
+    session?.user?.username ||
+    session?.credentials?.username ||
+    'Current User';
+  const roleName =
+    session?.contextDetails?.roleName ||
+    session?.roleName ||
+    (session?.roleId !== undefined && session?.roleId !== null ? `Role #${session.roleId}` : 'Active Role');
+  const clientName =
+    session?.contextDetails?.clientName ||
+    session?.clientName ||
+    (session?.clientId !== undefined && session?.clientId !== null ? `Client #${session.clientId}` : 'Active Client');
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">

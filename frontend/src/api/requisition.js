@@ -184,7 +184,11 @@ export const requisitionApi = {
     return dedupedGet(`/requisitions/${id}/orders`);
   },
 
-  getAuthorizers: async (id) => {
-    return dedupedGet(`/requisitions/${id}/authorizers`);
+  getAuthorizers: async (id, forceSync = false) => {
+    return api
+      .get(`/requisitions/${id}/authorizers`, {
+        params: forceSync ? { sync: true } : {},
+      })
+      .then((res) => res.data);
   },
 };

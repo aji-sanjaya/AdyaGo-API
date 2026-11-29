@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import ModuleLayout from '../../../layouts/ModuleLayout';
@@ -60,6 +61,27 @@ export default function SalesDashboardPage() {
   const topCustomers = data?.top_customers || [];
   const recentOrders = data?.recent_orders || [];
 
+  // Motion Variants for Staggered Orchestration
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.08,
+        delayChildren: 0.05,
+      },
+    },
+  };
+
+  const sectionVariants = {
+    hidden: { opacity: 0, y: 16 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.35, ease: 'easeOut' },
+    },
+  };
+
   return (
     <ModuleLayout pageTitle="Sales Dashboard" rootMenuId={1000030} rootMenuName="Dashboard">
       {loading && !data ? (
@@ -68,17 +90,32 @@ export default function SalesDashboardPage() {
           subtext="Executing real-time analytics query on Enterprise Core Engine"
         />
       ) : (
-        <div className="space-y-6 animate-fadeIn">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-6"
+        >
           {/* Top Header & Refresh Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <motion.div
+            variants={sectionVariants}
+            className={`p-5 rounded-3xl border backdrop-blur-xl transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              isDark
+                ? 'bg-slate-900/80 border-slate-800/90 shadow-[0_8px_24px_rgba(8,11,20,0.6)]'
+                : 'bg-white/95 border-slate-200/90 shadow-sm'
+            }`}
+          >
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-400">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+                <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-500 dark:text-emerald-400">
                   Live Enterprise Stream Connected
                 </span>
               </div>
-              <h1 className={`text-2xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className={`text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 Sales Intelligence
               </h1>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -90,38 +127,48 @@ export default function SalesDashboardPage() {
               <span className={`text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Updated: {lastRefreshed.toLocaleTimeString()}
               </span>
-              <button
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={fetchData}
                 disabled={loading}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                   isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-sm'
+                    ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700 hover:text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 shadow-sm'
                 }`}
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${loading ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
-              </button>
+              </motion.button>
             </div>
-          </div>
+          </motion.div>
 
           {error && (
-            <div className="p-4 rounded-2xl border border-rose-500/40 bg-rose-950/20 text-rose-300 flex items-center gap-3 text-xs">
+            <motion.div
+              variants={sectionVariants}
+              className="p-4 rounded-2xl border border-rose-500/40 bg-rose-950/20 text-rose-300 flex items-center gap-3 text-xs"
+            >
               <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
               <span>{error}</span>
-            </div>
+            </motion.div>
           )}
 
           {/* 4 Primary KPI Stat Cards */}
-          <SalesKpiMetrics
-            kpis={kpis}
-            loading={loading}
-            isDark={isDark}
-            formatIDR={formatIDR}
-          />
+          <motion.div variants={sectionVariants}>
+            <SalesKpiMetrics
+              kpis={kpis}
+              loading={loading}
+              isDark={isDark}
+              formatIDR={formatIDR}
+            />
+          </motion.div>
 
           {/* Middle Section: Revenue Trend & Top Customers */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <motion.div
+            variants={sectionVariants}
+            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+          >
             <div className="lg:col-span-2">
               <RevenueTrendChart
                 revenueTrend={revenueTrend}
@@ -136,17 +183,18 @@ export default function SalesDashboardPage() {
                 formatIDR={formatIDR}
               />
             </div>
-          </div>
+          </motion.div>
 
           {/* Bottom Section: Recent 10 Sales Orders Table */}
-          <RecentSalesOrdersTable
-            recentOrders={recentOrders}
-            isDark={isDark}
-            formatIDR={formatIDR}
-          />
-        </div>
+          <motion.div variants={sectionVariants}>
+            <RecentSalesOrdersTable
+              recentOrders={recentOrders}
+              isDark={isDark}
+              formatIDR={formatIDR}
+            />
+          </motion.div>
+        </motion.div>
       )}
     </ModuleLayout>
   );
 }
-

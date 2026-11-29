@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShoppingBag,
   Search,
@@ -16,6 +17,30 @@ import {
   XCircle,
 } from 'lucide-react';
 import { requisitionApi } from '../../../../api/requisition';
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.08,
+      delayChildren: 0.05,
+    },
+  },
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 14 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: 'spring',
+      stiffness: 300,
+      damping: 24,
+    },
+  },
+};
 
 export default function OrderTab({ targetId, isDark, onTotalOrdersChange }) {
   const [orders, setOrders] = useState([]);
@@ -177,7 +202,9 @@ export default function OrderTab({ targetId, isDark, onTotalOrdersChange }) {
           </div>
 
           {/* Refresh Button */}
-          <button
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
             type="button"
             onClick={loadOrders}
             disabled={loading}
@@ -190,7 +217,7 @@ export default function OrderTab({ targetId, isDark, onTotalOrdersChange }) {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -223,12 +250,18 @@ export default function OrderTab({ targetId, isDark, onTotalOrdersChange }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="space-y-4"
+        >
           {filteredOrders.map((order) => {
             const isExpanded = expandedOrders[order.id] !== false;
             return (
-              <div
+              <motion.div
                 key={order.id}
+                variants={cardVariants}
                 className={`rounded-2xl border transition-all overflow-hidden shadow-sm ${
                   isDark
                     ? 'bg-slate-900/80 border-slate-800 hover:border-slate-700/80'
@@ -495,10 +528,10 @@ export default function OrderTab({ targetId, isDark, onTotalOrdersChange }) {
                     </div>
                   </div>
                 )}
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </div>
   );

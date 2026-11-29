@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { CheckCircle2, Clock, Truck, FileText } from 'lucide-react';
 
 export default function RecentShipmentsTable({ recentActivities, isDark }) {
@@ -6,7 +7,7 @@ export default function RecentShipmentsTable({ recentActivities, isDark }) {
     const s = (status || '').toUpperCase();
     if (s === 'CO' || s === 'CL') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
           <CheckCircle2 className="w-2.5 h-2.5" />
           <span>Completed</span>
         </span>
@@ -14,22 +15,22 @@ export default function RecentShipmentsTable({ recentActivities, isDark }) {
     }
     if (s === 'IP') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
-          <Truck className="w-2.5 h-2.5" />
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+          <Truck className="w-2.5 h-2.5 animate-pulse" />
           <span>In Progress</span>
         </span>
       );
     }
     if (s === 'DR') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-500/20 text-slate-400 border border-slate-500/30">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-500/20 text-slate-400 border border-slate-500/30">
           <Clock className="w-2.5 h-2.5" />
           <span>Draft</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-950/40 text-cyan-400 border border-cyan-500/30">
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-950/40 text-cyan-400 border border-cyan-500/30">
         {s}
       </span>
     );
@@ -46,19 +47,26 @@ export default function RecentShipmentsTable({ recentActivities, isDark }) {
   };
 
   return (
-    <div className={`p-6 rounded-3xl border ${
-      isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+    <div className={`p-6 rounded-3xl border backdrop-blur-xl transition-all duration-300 ${
+      isDark
+        ? 'bg-slate-900/80 border-slate-800/90 shadow-[0_8px_24px_rgba(8,11,20,0.6)]'
+        : 'bg-white/95 border-slate-200/90 shadow-sm'
     }`}>
       <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className={`text-base font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            Recent Shipments
-          </h3>
-          <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Latest customer outbound logistics activity
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+            <Truck className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className={`text-base font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              Recent Shipments
+            </h3>
+            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Latest customer outbound logistics activity
+            </p>
+          </div>
         </div>
-        <span className="text-[10px] font-mono px-2.5 py-1 rounded-xl bg-blue-950/40 text-blue-400 border border-blue-500/30">
+        <span className="text-[10px] font-mono px-2.5 py-1 rounded-xl bg-blue-950/40 text-blue-400 border border-blue-500/30 font-semibold">
           {recentActivities.length} Records
         </span>
       </div>
@@ -84,11 +92,14 @@ export default function RecentShipmentsTable({ recentActivities, isDark }) {
                 </td>
               </tr>
             ) : (
-              recentActivities.map((act) => (
-                <tr
+              recentActivities.map((act, idx) => (
+                <motion.tr
                   key={act.id}
-                  className={`transition-colors ${
-                    isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: 0.05 + idx * 0.03 }}
+                  className={`transition-colors cursor-default ${
+                    isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50/80'
                   }`}
                 >
                   <td className="py-3 font-mono font-bold text-blue-400">
@@ -111,7 +122,7 @@ export default function RecentShipmentsTable({ recentActivities, isDark }) {
                   <td className="py-3 text-right">
                     {getStatusBadge(act.docstatus)}
                   </td>
-                </tr>
+                </motion.tr>
               ))
             )}
           </tbody>
@@ -120,4 +131,3 @@ export default function RecentShipmentsTable({ recentActivities, isDark }) {
     </div>
   );
 }
-

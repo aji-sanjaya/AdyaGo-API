@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Warehouse, Boxes } from 'lucide-react';
 
 export default function StockDistributionByWarehouse({ stockPerWarehouse, isDark }) {
@@ -10,19 +11,26 @@ export default function StockDistributionByWarehouse({ stockPerWarehouse, isDark
   const maxQty = stockPerWarehouse.reduce((max, cur) => Math.max(max, cur.total_qty), 1);
 
   return (
-    <div className={`p-6 rounded-3xl border ${
-      isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+    <div className={`p-6 rounded-3xl border backdrop-blur-xl transition-all duration-300 ${
+      isDark
+        ? 'bg-slate-900/80 border-slate-800/90 shadow-[0_8px_24px_rgba(8,11,20,0.6)]'
+        : 'bg-white/95 border-slate-200/90 shadow-sm'
     }`}>
       <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className={`text-base font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            Stock Distribution by Warehouse
-          </h3>
-          <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Inventory allocation across active warehouse locations
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+            <Warehouse className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className={`text-base font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              Stock Distribution by Warehouse
+            </h3>
+            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Inventory allocation across active warehouse locations
+            </p>
+          </div>
         </div>
-        <span className="text-[10px] font-mono px-2.5 py-1 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+        <span className="text-[10px] font-mono px-2.5 py-1 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold">
           {stockPerWarehouse.length} Locations
         </span>
       </div>
@@ -31,12 +39,16 @@ export default function StockDistributionByWarehouse({ stockPerWarehouse, isDark
         {stockPerWarehouse.map((wh, idx) => {
           const percent = Math.min(100, Math.max(8, (wh.total_qty / maxQty) * 100));
           return (
-            <div
+            <motion.div
               key={idx}
-              className={`p-3.5 rounded-2xl border transition-all ${
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: idx * 0.06 }}
+              whileHover={{ y: -4, scale: 1.01, transition: { duration: 0.15 } }}
+              className={`p-3.5 rounded-2xl border transition-all cursor-default ${
                 isDark
-                  ? 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700'
-                  : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                  ? 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/80'
+                  : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-white hover:shadow-sm'
               }`}
             >
               <div className="flex items-center justify-between">
@@ -61,17 +73,18 @@ export default function StockDistributionByWarehouse({ stockPerWarehouse, isDark
                   </span>
                 </div>
                 <div className={`h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
-                    style={{ width: `${percent}%` }}
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${percent}%` }}
+                    transition={{ duration: 0.8, delay: 0.15 + idx * 0.08, ease: 'easeOut' }}
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 shadow-sm"
                   />
                 </div>
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>
     </div>
   );
 }
-

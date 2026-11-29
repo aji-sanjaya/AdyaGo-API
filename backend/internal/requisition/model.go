@@ -70,8 +70,7 @@ type RequisitionLineItem struct {
 }
 
 type RequisitionDetail struct {
-	Header RequisitionListItem   `json:"header"`
-	Lines  []RequisitionLineItem `json:"lines"`
+	Header RequisitionListItem `json:"header"`
 }
 
 type AttachmentItem struct {

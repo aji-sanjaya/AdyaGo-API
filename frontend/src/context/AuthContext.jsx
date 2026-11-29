@@ -252,16 +252,55 @@ export function AuthProvider({ children }) {
     setAuthorizedPaths([]);
   };
 
+  const [isReauthOpen, setIsReauthOpen] = useState(false);
+
+  const openReauthModal = () => {
+    if (session?.token) {
+      setIsReauthOpen(true);
+    }
+  };
+
+  const closeReauthModal = () => {
+    setIsReauthOpen(false);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('adyago:reauth_cancelled'));
+    }
+    logout();
+  };
+
+  const handleReauthSuccess = (newToken) => {
+    setIsReauthOpen(false);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('adyago:token_refreshed', {
+          detail: { token: newToken },
+        })
+      );
+    }
+  };
+
   // Listen for global session expiration events (e.g. from Axios 401 interceptor)
   useEffect(() => {
     const handleSessionExpired = () => {
-      logout();
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      const isAuthFlow =
+        currentPath.startsWith('/login') ||
+        currentPath.startsWith('/select-role');
+
+      if (isAuthFlow) return;
+
+      // If user has active session, open ReauthModal instead of immediately kicking them to login
+      if (session?.token) {
+        setIsReauthOpen(true);
+      } else {
+        logout();
+      }
     };
     window.addEventListener('adyago:session_expired', handleSessionExpired);
     return () => {
       window.removeEventListener('adyago:session_expired', handleSessionExpired);
     };
-  }, []);
+  }, [session?.token]);
 
   const prepareSwitchRole = () => {
     if (session?.credentials && session?.user) {
@@ -279,7 +318,10 @@ export function AuthProvider({ children }) {
   };
 
   const refreshTokenWithPassword = async (password) => {
-    const username = session?.user?.username || session?.credentials?.username;
+    const username =
+      session?.user?.username ||
+      session?.user?.name ||
+      session?.credentials?.username;
     if (!username) {
       throw new Error('Active session user not found. Please sign in again.');
     }
@@ -325,6 +367,10 @@ export function AuthProvider({ children }) {
         logout,
         prepareSwitchRole,
         refreshTokenWithPassword,
+        isReauthOpen,
+        openReauthModal,
+        closeReauthModal,
+        handleReauthSuccess,
       }}
     >
       {children}

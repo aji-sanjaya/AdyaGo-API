@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import {
   FileText, Eye, CheckCircle2, Clock, AlertCircle,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
@@ -186,8 +187,8 @@ export default function RequisitionTable({
 
   return (
     <div
-      className={`rounded-2xl sm:rounded-3xl border transition-all duration-300 overflow-hidden w-full min-w-0 max-w-full ${
-        isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+      className={`rounded-2xl sm:rounded-3xl border backdrop-blur-xl transition-all duration-300 overflow-hidden w-full min-w-0 max-w-full ${
+        isDark ? 'bg-slate-900/80 border-slate-800/90 shadow-[0_8px_24px_rgba(8,11,20,0.6)]' : 'bg-white/95 border-slate-200/90 shadow-sm'
       }`}
     >
       <div className="p-3.5 sm:p-5 border-b border-slate-800/60 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
@@ -221,7 +222,9 @@ export default function RequisitionTable({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2 justify-end">
-            <button
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={onOpenFilterModal}
               className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl sm:rounded-2xl border text-xs font-mono font-semibold transition cursor-pointer whitespace-nowrap ${
@@ -241,10 +244,12 @@ export default function RequisitionTable({
                   {activeFilterCount}
                 </span>
               )}
-            </button>
+            </motion.button>
 
             {activeFilterCount > 0 && onResetFilters && (
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={onResetFilters}
                 title="Reset active filters"
@@ -256,17 +261,19 @@ export default function RequisitionTable({
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Reset</span>
-              </button>
+              </motion.button>
             )}
 
-            <button
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={onOpenCreate}
               className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white text-xs font-mono font-bold shadow-md shadow-indigo-500/20 transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4 flex-shrink-0" />
               <span>New Requisition</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>
@@ -284,9 +291,12 @@ export default function RequisitionTable({
             <p className="text-xs">No purchase requisitions found matching current filters.</p>
           </div>
         ) : (
-          displayedRequisitions.map((req) => (
-            <div
+          displayedRequisitions.map((req, idx) => (
+            <motion.div
               key={req.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: idx * 0.025 }}
               className={`p-4 transition-colors space-y-3 ${
                 isDark ? 'bg-slate-900/30 hover:bg-slate-900/70' : 'bg-white hover:bg-slate-50/80'
               }`}
@@ -396,7 +406,7 @@ export default function RequisitionTable({
                   )}
                 </button>
               </div>
-            </div>
+            </motion.div>
           ))
         )}
       </div>
@@ -432,9 +442,12 @@ export default function RequisitionTable({
                 </td>
               </tr>
             ) : (
-              displayedRequisitions.map((req) => (
-                <tr
+              displayedRequisitions.map((req, idx) => (
+                <motion.tr
                   key={req.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, delay: 0.03 + idx * 0.02 }}
                   className={`transition-colors ${
                     isDark ? 'hover:bg-slate-800/40' : 'hover:bg-[rgb(238_242_255_/_0.7)]'
                   }`}
@@ -508,7 +521,7 @@ export default function RequisitionTable({
                   <td className="px-5 py-2 text-right">
                     {getStatusBadge(req.docstatus)}
                   </td>
-                </tr>
+                </motion.tr>
               ))
             )}
           </tbody>

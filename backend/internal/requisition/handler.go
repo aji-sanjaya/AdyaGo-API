@@ -787,6 +787,15 @@ func (h *Handler) GetAuthorizers(c *gin.Context) {
 		return
 	}
 
+	token := h.extractToken(c)
+	forceSync := c.Query("sync") == "true" || c.Query("refresh") == "true"
+
+	if forceSync {
+		if err := h.service.SyncRequisitionAuthorizers(token, id); err != nil {
+			log.Printf("[AuthorizerSync] Manual sync error for requisition %d: %v", id, err)
+		}
+	}
+
 	authorizers, err := h.service.GetRequisitionAuthorizers(id)
 	if err != nil {
 		h.respondError(c, err)

@@ -45,7 +45,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import ModuleLayout from '../../../layouts/ModuleLayout';
 import PageLoader from '../../../components/ui/PageLoader';
-import { orderApi } from '../../../api/order';
+import { orderApi, getCachedMasterOptions } from '../../../api/order';
 import { getCustomSelectStyles } from '../../../components/ui/selectStyles';
 import CustomDatePicker from '../../../components/ui/CustomDatePicker';
 import { decryptDocumentId, encryptDocumentId } from '../../../utils/crypto';
@@ -168,6 +168,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   const [loadingVendors, setLoadingVendors] = useState(false);
   const [vendorContacts, setVendorContacts] = useState([]);
   const [loadingContacts, setLoadingContacts] = useState(false);
+  const initialVendorLoadedRef = useRef(null);
 
   // Submission & UI States
   const [submitting, setSubmitting] = useState(false);
@@ -194,6 +195,12 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   const [actionPendingConfirm, setActionPendingConfirm] = useState(null);
   const [processingAction, setProcessingAction] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const handleOpenPrintModal = async () => {
+    if (!linesLoaded && targetId) {
+      await loadOrderLines(true);
+    }
+    setShowPrintModal(true);
+  };
   const [showDeleteDocModal, setShowDeleteDocModal] = useState(false);
   const [deletingDoc, setDeletingDoc] = useState(false);
 
@@ -289,6 +296,22 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         setApprovedById(header.approvedby_id || '');
         setDescription(header.description || '');
 
+        if (header.c_bpartner_id) {
+          initialVendorLoadedRef.current = header.c_bpartner_id;
+        }
+        if (header.ad_user_id) {
+          const cName = header.vendor_contact_name || header.contact_name || 'Contact';
+          setVendorContacts([
+            {
+              id: header.ad_user_id,
+              value: header.ad_user_id,
+              name: cName,
+              text: cName,
+              label: cName,
+            },
+          ]);
+        }
+
         if (header.c_bpartner_id && (header.vendor_name || header.bpartner_name)) {
           const vName = header.vendor_name || header.bpartner_name;
           const vVal = header.vendor_value || header.bpartner_value || '';
@@ -312,13 +335,56 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         }
       }
     }
-    if (lines) {
+    if (lines && Array.isArray(lines)) {
       setDocLines(lines);
       setLinesLoaded(true);
     }
   };
 
-  // Initial Data Load
+  // Load lines on demand (when Lines tab is clicked or refreshed)
+  const loadOrderLines = async (force = false) => {
+    if (!targetId || isNew) return;
+    if (!force && linesLoaded) return;
+    setLoadingLines(true);
+    try {
+      const res = await orderApi.getOrderLines(targetId);
+      if (res && res.data) {
+        setDocLines(res.data);
+        setLinesLoaded(true);
+        setLineCount(res.data.length);
+      }
+    } catch (err) {
+      console.error('Failed to load order lines:', err);
+    } finally {
+      setLoadingLines(false);
+    }
+  };
+
+  const ensureOptionsLoaded = async () => {
+    if (options && options.organizations && options.organizations.length > 0) return options;
+    try {
+      const res = await orderApi.getMasterOptions({ client_id: clientId, org_id: orgIdDefault, user_id: userId });
+      const optData = normalizeOptions(res?.data || res || {});
+      setOptions(optData);
+      if (optData.vendors && optData.vendors.length > 0) {
+        setVendorOptions((prev) => {
+          const merged = [...prev];
+          optData.vendors.forEach((v) => {
+            if (!merged.some((m) => Number(m.id) === Number(v.id))) {
+              merged.push(v);
+            }
+          });
+          return merged;
+        });
+      }
+      return optData;
+    } catch (err) {
+      console.error('Failed to load master options on demand:', err);
+      return null;
+    }
+  };
+
+  // Initial Data Load: Optimized 2-API pattern (matches /create-pr)
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
@@ -330,38 +396,43 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
       return;
     }
 
-    const loadOptions = orderApi.getMasterOptions(clientId, userId, session?.token);
+    // Check cached master options first
+    const cachedOpts = getCachedMasterOptions({ client_id: clientId, org_id: orgIdDefault });
+    if (cachedOpts) {
+      const optData = normalizeOptions(cachedOpts?.data || cachedOpts);
+      setOptions(optData);
+      if (optData.vendors && optData.vendors.length > 0) {
+        setVendorOptions(optData.vendors);
+      }
+    }
+
+    // When viewing existing document (!isNew), only 2 APIs are hit upfront:
+    // 1. orderApi.getOrder(targetId) -> header details
+    // 2. orderApi.getOrderCounts(targetId) -> tab badge counts
     const loadDetail = !isNew && targetId ? orderApi.getOrder(targetId) : Promise.resolve(null);
-    const loadCounts = !isNew && targetId ? orderApi.getOrderCounts(targetId).catch(() => ({ data: null })) : Promise.resolve({ data: null });
+    const loadCounts =
+      !isNew && targetId
+        ? orderApi.getOrderCounts(targetId).catch(() => ({ data: null }))
+        : Promise.resolve({ data: null });
 
-    Promise.all([loadOptions, loadDetail, loadCounts])
-      .then(([optRes, detailRes, countsRes]) => {
+    // For new records only: options must be loaded upfront
+    const loadOptions = isNew
+      ? orderApi.getMasterOptions({ client_id: clientId, org_id: orgIdDefault, user_id: userId })
+      : Promise.resolve(null);
+
+    Promise.all([loadDetail, loadCounts, loadOptions])
+      .then(([detailRes, countsRes, optRes]) => {
         if (!isMounted) return;
-        const optData = normalizeOptions(optRes?.data || optRes || {});
-        setOptions(optData);
-        if (optData.vendors && optData.vendors.length > 0) {
-          setVendorOptions(optData.vendors);
-        } else {
-          orderApi
-            .searchVendors(clientId, '')
-            .then((vRes) => {
-              if (!isMounted) return;
-              const vList = (vRes?.data || []).map((v) => ({
-                id: v.id,
-                value: v.id,
-                name: v.name || v.text || '',
-                text: v.text || v.name || '',
-                label: v.text || v.name || '',
-              }));
-              if (vList.length > 0) {
-                setVendorOptions((prev) => (prev.length > 0 ? prev : vList));
-              }
-            })
-            .catch(() => {});
-        }
 
-        if (isNew && optData.taxes && optData.taxes.length > 0) {
-          setTaxId((prev) => prev || optData.taxes[0].id);
+        if (optRes) {
+          const optData = normalizeOptions(optRes?.data || optRes || {});
+          setOptions(optData);
+          if (optData.vendors && optData.vendors.length > 0) {
+            setVendorOptions(optData.vendors);
+          }
+          if (isNew && optData.taxes && optData.taxes.length > 0) {
+            setTaxId((prev) => prev || optData.taxes[0].id);
+          }
         }
 
         if (countsRes && countsRes.data) {
@@ -377,7 +448,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         }
 
         if (detailRes && detailRes.data) {
-          applyRecordData(detailRes.data.header, detailRes.data.lines, true);
+          applyRecordData(detailRes.data.header || detailRes.data, null, true);
         }
       })
       .catch((err) => {
@@ -407,10 +478,15 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
     };
   }, [targetId, isNew, clientId, userId]);
 
-  // Load contacts when vendorId changes
+  // Load contacts when vendorId changes by user action
   useEffect(() => {
     if (!vendorId) {
       setVendorContacts([]);
+      return;
+    }
+
+    // Skip redundant fetch on initial document load if vendorId hasn't changed from header
+    if (initialVendorLoadedRef.current === vendorId) {
       return;
     }
 
@@ -565,7 +641,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         setTimeout(() => setSuccessMessage(null), 4000);
         const detailRes = await orderApi.getOrder(targetId);
         if (detailRes && detailRes.data) {
-          applyRecordData(detailRes.data.header, detailRes.data.lines, true);
+          applyRecordData(detailRes.data.header || detailRes.data, null, true);
         }
       }
     } catch (err) {
@@ -642,7 +718,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         setTimeout(() => setSuccessMessage(null), 4000);
         const detailRes = await orderApi.getOrder(targetId);
         if (detailRes && detailRes.data) {
-          applyRecordData(detailRes.data.header, detailRes.data.lines, true);
+          applyRecordData(detailRes.data.header || detailRes.data, null, true);
         }
       }
     } catch (retryErr) {
@@ -662,9 +738,12 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
     if (!targetId) return;
     setLoadingLines(true);
     try {
-      const res = await orderApi.getOrder(targetId);
-      if (res && res.data) {
-        applyRecordData(res.data.header, res.data.lines, false);
+      const [detailRes, linesRes] = await Promise.all([
+        orderApi.getOrder(targetId),
+        orderApi.getOrderLines(targetId),
+      ]);
+      if (detailRes && detailRes.data) {
+        applyRecordData(detailRes.data.header || detailRes.data, linesRes?.data || [], false);
       }
     } catch (err) {
       console.error('Failed to reload lines:', err);
@@ -678,9 +757,12 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
     if (!targetId) return;
     setLoadingLines(true);
     try {
-      const res = await orderApi.getOrder(targetId);
-      if (res && res.data) {
-        applyRecordData(res.data.header, res.data.lines, false);
+      const [detailRes, linesRes] = await Promise.all([
+        orderApi.getOrder(targetId),
+        orderApi.getOrderLines(targetId),
+      ]);
+      if (detailRes && detailRes.data) {
+        applyRecordData(detailRes.data.header || detailRes.data, linesRes?.data || [], false);
       }
       setSuccessMessage(
         mode === 'deleted'
@@ -977,6 +1059,8 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           const elapsed = Date.now() - startTime;
           setTimeout(() => setTabLoading(false), Math.max(0, 200 - elapsed));
         }
+      } else if (newTab === 'lines' && !isNew && targetId) {
+        loadOrderLines(true);
       }
       return;
     }
@@ -998,6 +1082,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           const elapsed = Date.now() - startTime;
           setTimeout(() => setTabLoading(false), Math.max(0, 200 - elapsed));
         }
+      } else if (newTab === 'lines') {
+        ensureOptionsLoaded();
+        loadOrderLines();
       } else if (newTab === 'header') {
         setTabLoading(true);
         const startTime = Date.now();
@@ -1252,7 +1339,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
               {!isNew && (
                 <button
                   type="button"
-                  onClick={() => setShowPrintModal(true)}
+                  onClick={handleOpenPrintModal}
                   disabled={submitting || processingAction || deletingDoc}
                   title="Print Document"
                   aria-label="Print Document"
@@ -1677,6 +1764,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                                 : null
                             }
                             onChange={(opt) => {
+                              initialVendorLoadedRef.current = null;
                               setVendorId(opt ? opt.value : '');
                               setVendorContactId('');
                             }}

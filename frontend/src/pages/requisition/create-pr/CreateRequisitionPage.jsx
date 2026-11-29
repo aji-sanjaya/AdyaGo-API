@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import Select from 'react-select';
 import {
   ArrowLeft,
@@ -629,7 +630,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
         setDescription(header.description || '');
       }
     }
-    if (lines) {
+    if (lines && Array.isArray(lines)) {
       setDocLines(lines);
       setLinesLoaded(true);
     }
@@ -644,6 +645,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
       if (res && res.data) {
         setDocLines(res.data);
         setLinesLoaded(true);
+        setLineCount(res.data.length);
       }
     } catch (err) {
       console.error('Failed to load requisition lines:', err);
@@ -968,8 +970,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
 
         if (detailRes && detailRes.data) {
           const header = detailRes.data.header || detailRes.data;
-          const lines = detailRes.data.lines || [];
-          applyRecordData(header, lines, true);
+          applyRecordData(header, null, true);
         } else {
           // Defaults for new record: set default according to active context
           if (optData.organizations?.length > 0) {
@@ -1121,6 +1122,12 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
           payload,
           session?.token
         );
+        // Force-refresh authorizers from ADW_DocumentAuthorizer matrix
+        requisitionApi.getAuthorizers(targetId, true).then((aRes) => {
+          if (aRes?.data && Array.isArray(aRes.data)) {
+            setApprovalCount(aRes.data.length);
+          }
+        }).catch(() => {});
         requisitionApi.getRequisitionCounts(targetId).then((cRes) => {
           if (cRes?.data?.approvals !== undefined) {
             setApprovalCount(cRes.data.approvals);
@@ -1351,7 +1358,12 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
           rawToken={rawParam}
         />
       ) : (
-        <div className="space-y-6 animate-fadeIn w-full min-w-0">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="space-y-6 w-full min-w-0"
+        >
           {/* Top Header / Breadcrumb */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -1384,7 +1396,9 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
             {/* Top Right Action Icons Bar */}
             <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
               {/* Back to List (Icon only) */}
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={() => navigate('/create-pr')}
                 disabled={submitting || processingAction || deletingDoc}
@@ -1397,11 +1411,13 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                 }`}
               >
                 <ArrowLeft className="w-4 h-4" />
-              </button>
+              </motion.button>
 
               {/* Save Changes / Create Requisition (Icon only) */}
               {!isReadOnly && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={handleSubmit}
                   disabled={submitting || processingAction || deletingDoc}
@@ -1414,12 +1430,14 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                </button>
+                </motion.button>
               )}
 
               {/* Document Action (Gear Icon) */}
               {!isNew && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={() => {
                     setActionPendingConfirm(null);
@@ -1439,12 +1457,14 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                   ) : (
                     <Settings className="w-4 h-4" />
                   )}
-                </button>
+                </motion.button>
               )}
 
               {/* Print Document (Printer Icon) */}
               {!isNew && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={handleOpenPrintModal}
                   disabled={submitting || processingAction || deletingDoc}
@@ -1457,12 +1477,14 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                   }`}
                 >
                   <Printer className="w-4 h-4" />
-                </button>
+                </motion.button>
               )}
 
               {/* Delete Document (Trash Icon) */}
               {!isNew && !isReadOnly && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={() => setShowDeleteDocModal(true)}
                   disabled={submitting || processingAction || deletingDoc}
@@ -1475,7 +1497,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                   ) : (
                     <Trash2 className="w-4 h-4" />
                   )}
-                </button>
+                </motion.button>
               )}
             </div>
           </div>
@@ -2990,7 +3012,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
               </>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Re-authenticate Modal when iDempiere token expires */}

@@ -28,14 +28,32 @@ const masterOptionsCache = new Map();
 const masterOptionsPromises = new Map();
 
 export const getCachedMasterOptions = (params = {}) => {
-  const cacheKey = `${params.client_id || ''}_${params.org_id || ''}_${params.role_id || ''}`;
-  return masterOptionsCache.get(cacheKey) || null;
+  const cacheKey = `${params.client_id || ''}_${params.org_id || ''}`;
+  if (masterOptionsCache.has(cacheKey)) {
+    return masterOptionsCache.get(cacheKey);
+  }
+  try {
+    const raw = sessionStorage.getItem(`adyago_order_opts_${cacheKey}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      masterOptionsCache.set(cacheKey, parsed);
+      return parsed;
+    }
+  } catch {}
+  return null;
 };
 
 export const clearMasterOptionsCache = () => {
   masterOptionsCache.clear();
   masterOptionsPromises.clear();
   inflightRequests.clear();
+  try {
+    Object.keys(sessionStorage).forEach((k) => {
+      if (k.startsWith('adyago_order_opts_')) {
+        sessionStorage.removeItem(k);
+      }
+    });
+  } catch {}
 };
 
 export const orderApi = {
@@ -68,14 +86,17 @@ export const orderApi = {
       forceRefresh = Boolean(userIdOrForce);
     } else {
       params = { client_id: paramsOrClientId };
-      if (typeof userIdOrForce === 'number' || typeof userIdOrForce === 'string') {
+      if (typeof userIdOrForce === 'boolean') {
+        forceRefresh = userIdOrForce;
+      } else if (typeof userIdOrForce === 'number' || typeof userIdOrForce === 'string') {
         params.user_id = userIdOrForce;
       }
     }
 
-    const cacheKey = `${params.client_id || ''}_${params.org_id || ''}_${params.role_id || ''}`;
-    if (!forceRefresh && masterOptionsCache.has(cacheKey)) {
-      return masterOptionsCache.get(cacheKey);
+    const cacheKey = `${params.client_id || ''}_${params.org_id || ''}`;
+    if (!forceRefresh) {
+      const cached = getCachedMasterOptions(params);
+      if (cached) return cached;
     }
     if (!forceRefresh && masterOptionsPromises.has(cacheKey)) {
       return masterOptionsPromises.get(cacheKey);
@@ -85,6 +106,9 @@ export const orderApi = {
       .get('/orders/options', { params })
       .then((response) => {
         masterOptionsCache.set(cacheKey, response.data);
+        try {
+          sessionStorage.setItem(`adyago_order_opts_${cacheKey}`, JSON.stringify(response.data));
+        } catch {}
         masterOptionsPromises.delete(cacheKey);
         return response.data;
       })

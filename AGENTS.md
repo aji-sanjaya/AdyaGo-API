@@ -21,11 +21,12 @@
 
 ### 1. Database Tables & Roles
 
-#### A. Approval Matrix Definition (`ADW_RequisitionAuthorizer`)
-Master configuration table that determines which users must approve a Purchase Requisition based on its Cost Center (`c_costcenter_id`).
+#### A. Approval Matrix Definition (`ADW_DocumentAuthorizer`)
+Master configuration table that determines which users must approve a Purchase Requisition based on its Cost Center (`c_costcenter_id`) and Document Type (`c_doctype_id`).
 - **Key Columns**:
-  - `adw_requisitionauthorizer_id` (PK)
+  - `adw_documentauthorizer_id` (PK)
   - `c_costcenter_id` (FK to `c_costcenter` - matched against `m_requisition.c_costcenter_id`)
+  - `c_doctype_id` (FK to `c_doctype` - matched against `m_requisition.c_doctype_id`)
   - `ad_user_id` (FK to `ad_user` - assigned authorizer)
   - `sequence` (integer, e.g. 10, 20, 30 - determines approval order)
   - `name` (Function name e.g. `Checked By`, `Approved By`, `Legalized By`)
@@ -36,7 +37,7 @@ Custom transaction table tracking actual approval execution and sign-off timesta
 - **Key Columns**:
   - `adw_requisitionauthorizerstatus_id` (PK)
   - `m_requisition_id` (FK to `m_requisition`)
-  - `adw_requisitionauthorizer_id` (FK to master config)
+  - `adw_documentauthorizer_id` (FK to master config)
   - `ad_user_id` (FK to `ad_user` - approver)
   - `sequence` (integer - sequence order)
   - `name` (Function name e.g. `Checked By`, `Approved By`, `Legalized By`)
@@ -45,8 +46,8 @@ Custom transaction table tracking actual approval execution and sign-off timesta
   - `updated` & `updatedby` (Approval execution timestamp & actor)
 
 ### 2. Synchronization & Population Logic
-- When a Purchase Requisition header is saved or created:
-  1. System checks `ADW_RequisitionAuthorizer` for rows matching `m_requisition.c_costcenter_id`.
+- When a Purchase Requisition header is saved, created, or viewed:
+  1. System checks `ADW_DocumentAuthorizer` for rows matching `m_requisition.c_costcenter_id` AND `m_requisition.c_doctype_id`.
   2. System queries existing rows in `ADW_RequisitionAuthorizerStatus` for `m_requisition_id`.
   3. Any missing authorizers from the matrix are automatically inserted via iDempiere REST API (`ADW_RequisitionAuthorizerStatus`) with `isapproved = 'IP'` and initial status.
   4. Backend helper: `syncRequisitionAuthorizers` in `backend/internal/requisition/service.go`.

@@ -165,7 +165,6 @@ type OrderTax struct {
 
 type OrderDetailResponse struct {
 	Header OrderHeader `json:"header"`
-	Lines  []OrderLine `json:"lines"`
 	Taxes  []OrderTax  `json:"taxes"`
 }
 

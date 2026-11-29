@@ -941,12 +941,6 @@ func (s *Service) GetOrderDetail(orderID int) (*OrderDetailResponse, error) {
 		strings.TrimSpace(header.OrgCity + " " + header.OrgPostal),
 	}
 
-	// Lines Query
-	lines, err := s.GetOrderLines(orderID)
-	if err != nil {
-		return nil, err
-	}
-
 	// Taxes Query
 	taxesQuery := `
 		SELECT 
@@ -964,7 +958,6 @@ func (s *Service) GetOrderDetail(orderID int) (*OrderDetailResponse, error) {
 
 	return &OrderDetailResponse{
 		Header: header,
-		Lines:  lines,
 		Taxes:  taxes,
 	}, nil
 }

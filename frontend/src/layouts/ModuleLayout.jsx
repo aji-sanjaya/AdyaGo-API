@@ -144,8 +144,17 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
     }
   };
 
+  const lastNotifFetchKeyRef = useRef('');
+
   useEffect(() => {
-    fetchNotifications(false);
+    if (!clientId || (!userId && !username)) return;
+    const currentKey = `${clientId}_${userId}_${username}`;
+
+    if (lastNotifFetchKeyRef.current !== currentKey) {
+      lastNotifFetchKeyRef.current = currentKey;
+      fetchNotifications(false);
+    }
+
     const interval = setInterval(() => {
       fetchNotifications(true);
     }, 60000);

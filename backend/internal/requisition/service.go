@@ -195,9 +195,7 @@ func (s *Service) GetRequisitions(clientID, orgID int, search, status string, co
 }
 
 func (s *Service) GetRequisitionDetail(requisitionID int) (*RequisitionDetail, error) {
-	detail := &RequisitionDetail{
-		Lines: []RequisitionLineItem{},
-	}
+	detail := &RequisitionDetail{}
 
 	headerSQL := `
 		SELECT 
@@ -293,11 +291,6 @@ func (s *Service) GetRequisitionDetail(requisitionID int) (*RequisitionDetail, e
 		if err := s.db.DB.Raw(fallbackSQL).Row().Scan(&fallbackBinary); err == nil && len(fallbackBinary) > 0 {
 			detail.Header.LogoBase64 = "data:image/png;base64," + base64.StdEncoding.EncodeToString(fallbackBinary)
 		}
-	}
-
-	lines, err := s.GetRequisitionLines(requisitionID)
-	if err == nil {
-		detail.Lines = lines
 	}
 
 	return detail, nil
@@ -1556,7 +1549,7 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 			s.m_requisition_id,
 			s.sequence,
 			s.name,
-			s.docstatus,
+			COALESCE(NULLIF(s.docstatus, ''), CASE WHEN s.isapproved = 'Y' THEN 'AP' ELSE 'IP' END) as docstatus,
 			COALESCE(s.description, '') as description,
 			s.updated,
 			s.ad_user_id,
@@ -1570,6 +1563,12 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 
 	if err := s.db.DB.Raw(query, requisitionID).Scan(&list).Error; err != nil {
 		return nil, fmt.Errorf("failed to fetch requisition authorizer status: %w", err)
+	}
+
+	// Auto-sync authorizers from matrix if no records exist yet for this requisition
+	if len(list) == 0 && requisitionID > 0 {
+		_ = s.syncRequisitionAuthorizers("", requisitionID, 0, 0, 0, 0)
+		_ = s.db.DB.Raw(query, requisitionID).Scan(&list)
 	}
 
 	for i := range list {
@@ -1604,11 +1603,16 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 	return list, nil
 }
 
+func (s *Service) SyncRequisitionAuthorizers(token string, requisitionID int) error {
+	return s.syncRequisitionAuthorizers(token, requisitionID, 0, 0, 0, 0)
+}
+
 type authorizerDef struct {
-	ID           int64   `gorm:"column:adw_requisitionauthorizer_id"`
+	ID           int64   `gorm:"column:adw_documentauthorizer_id"`
 	ClientID     int64   `gorm:"column:ad_client_id"`
 	OrgID        int64   `gorm:"column:ad_org_id"`
 	CostCenterID int64   `gorm:"column:c_costcenter_id"`
+	DocTypeID    int64   `gorm:"column:c_doctype_id"`
 	Sequence     float64 `gorm:"column:sequence"`
 	Name         string  `gorm:"column:name"`
 	UserID       int64   `gorm:"column:ad_user_id"`
@@ -1619,23 +1623,26 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 		return nil
 	}
 
-	// 1. If costCenterID is not provided, fetch from m_requisition
-	if costCenterID <= 0 {
-		var reqRow struct {
-			CostCenterID *int `gorm:"column:c_costcenter_id"`
-			ClientID     int  `gorm:"column:ad_client_id"`
-			OrgID        int  `gorm:"column:ad_org_id"`
+	// 1. Fetch c_costcenter_id and c_doctype_id from m_requisition
+	var docTypeID int
+	var reqRow struct {
+		CostCenterID *int `gorm:"column:c_costcenter_id"`
+		DocTypeID    *int `gorm:"column:c_doctype_id"`
+		ClientID     int  `gorm:"column:ad_client_id"`
+		OrgID        int  `gorm:"column:ad_org_id"`
+	}
+	if err := s.db.DB.Raw("SELECT c_costcenter_id, c_doctype_id, ad_client_id, ad_org_id FROM m_requisition WHERE m_requisition_id = ?", requisitionID).Scan(&reqRow).Error; err == nil {
+		if reqRow.CostCenterID != nil && costCenterID <= 0 {
+			costCenterID = *reqRow.CostCenterID
 		}
-		if err := s.db.DB.Raw("SELECT c_costcenter_id, ad_client_id, ad_org_id FROM m_requisition WHERE m_requisition_id = ?", requisitionID).Scan(&reqRow).Error; err == nil {
-			if reqRow.CostCenterID != nil {
-				costCenterID = *reqRow.CostCenterID
-			}
-			if clientID <= 0 {
-				clientID = reqRow.ClientID
-			}
-			if orgID <= 0 {
-				orgID = reqRow.OrgID
-			}
+		if reqRow.DocTypeID != nil {
+			docTypeID = *reqRow.DocTypeID
+		}
+		if clientID <= 0 {
+			clientID = reqRow.ClientID
+		}
+		if orgID <= 0 {
+			orgID = reqRow.OrgID
 		}
 	}
 
@@ -1644,28 +1651,55 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 		return nil
 	}
 
-	// 2. Query matching authorizers from ADW_RequisitionAuthorizer
+	// 2. Query matching authorizers from ADW_DocumentAuthorizer filtering by c_costcenter_id AND c_doctype_id
 	var authorizers []authorizerDef
-	err := s.db.DB.Raw(`
-		SELECT 
-			adw_requisitionauthorizer_id,
-			ad_client_id,
-			ad_org_id,
-			c_costcenter_id,
-			sequence,
-			name,
-			ad_user_id
-		FROM adw_requisitionauthorizer
-		WHERE c_costcenter_id = ? AND (isactive IS NULL OR isactive = 'Y')
-		ORDER BY sequence ASC, adw_requisitionauthorizer_id ASC
-	`, costCenterID).Scan(&authorizers).Error
+	var err error
+
+	if docTypeID > 0 {
+		err = s.db.DB.Raw(`
+			SELECT 
+				adw_documentauthorizer_id,
+				ad_client_id,
+				ad_org_id,
+				c_costcenter_id,
+				c_doctype_id,
+				sequence,
+				name,
+				ad_user_id
+			FROM adw_documentauthorizer
+			WHERE c_costcenter_id = ? 
+			  AND c_doctype_id = ?
+			  AND (isactive IS NULL OR isactive = 'Y')
+			ORDER BY sequence ASC, adw_documentauthorizer_id ASC
+		`, costCenterID, docTypeID).Scan(&authorizers).Error
+	}
+
+	// Fallback to match cost center if none found with exact c_doctype_id
+	if len(authorizers) == 0 {
+		err = s.db.DB.Raw(`
+			SELECT 
+				adw_documentauthorizer_id,
+				ad_client_id,
+				ad_org_id,
+				c_costcenter_id,
+				c_doctype_id,
+				sequence,
+				name,
+				ad_user_id
+			FROM adw_documentauthorizer
+			WHERE c_costcenter_id = ? 
+			  AND (c_doctype_id IS NULL OR c_doctype_id = 0 OR c_doctype_id = ?)
+			  AND (isactive IS NULL OR isactive = 'Y')
+			ORDER BY sequence ASC, adw_documentauthorizer_id ASC
+		`, costCenterID, docTypeID).Scan(&authorizers).Error
+	}
 
 	if err != nil {
-		return fmt.Errorf("failed to query ADW_RequisitionAuthorizer: %w", err)
+		return fmt.Errorf("failed to query ADW_DocumentAuthorizer: %w", err)
 	}
 
 	if len(authorizers) == 0 {
-		log.Printf("[AuthorizerSync] No authorizers configured in ADW_RequisitionAuthorizer for cost center %d", costCenterID)
+		log.Printf("[AuthorizerSync] No authorizers configured in ADW_DocumentAuthorizer for cost center %d and doctype %d", costCenterID, docTypeID)
 		return nil
 	}
 
@@ -1712,7 +1746,7 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 		}
 
 		// Realign authorizers: remove unapproved ones before inserting new
-		_ = s.db.DB.Exec("DELETE FROM adw_requisitionauthorizerstatus WHERE m_requisition_id = ? AND docstatus IN ('IP', 'DR', '')", requisitionID)
+		_ = s.db.DB.Exec("DELETE FROM adw_requisitionauthorizerstatus WHERE m_requisition_id = ? AND (docstatus IN ('IP', 'DR', '') OR docstatus IS NULL OR isapproved = 'N')", requisitionID)
 	}
 
 	// 4. Insert each authorizer into ADW_RequisitionAuthorizerStatus
@@ -1732,14 +1766,16 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 		}
 
 		payload := map[string]interface{}{
-			"M_Requisition_ID": requisitionID,
-			"AD_Client_ID":     cID,
-			"AD_Org_ID":        oID,
-			"AD_User_ID":       auth.UserID,
-			"Name":             auth.Name,
-			"Sequence":         auth.Sequence,
-			"DocStatus":        "IP",
-			"IsActive":         true,
+			"M_Requisition_ID":          requisitionID,
+			"AD_Client_ID":              cID,
+			"AD_Org_ID":                 oID,
+			"AD_User_ID":                auth.UserID,
+			"Name":                      auth.Name,
+			"Sequence":                  auth.Sequence,
+			"DocStatus":                 "IP",
+			"IsApproved":                false,
+			"IsActive":                  true,
+			"ADW_DocumentAuthorizer_ID": auth.ID,
 		}
 
 		apiSuccess := false
@@ -1764,7 +1800,9 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 					sequence,
 					name,
 					docstatus,
+					isapproved,
 					isactive,
+					adw_documentauthorizer_id,
 					created,
 					createdby,
 					updated,
@@ -1772,11 +1810,11 @@ func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, cl
 				) VALUES (
 					nextidfunc(1000088, 'N'),
 					gen_random_uuid(),
-					?, ?, ?, ?, ?, ?, 'IP', 'Y',
+					?, ?, ?, ?, ?, ?, 'IP', 'N', 'Y', ?,
 					NOW(), ?, NOW(), ?
 				)
 			`
-			if insertErr := s.db.DB.Exec(insertSQL, cID, oID, requisitionID, auth.UserID, auth.Sequence, auth.Name, creatorID, creatorID).Error; insertErr != nil {
+			if insertErr := s.db.DB.Exec(insertSQL, cID, oID, requisitionID, auth.UserID, auth.Sequence, auth.Name, auth.ID, creatorID, creatorID).Error; insertErr != nil {
 				log.Printf("[AuthorizerSync] Failed to insert authorizer '%s' into adw_requisitionauthorizerstatus: %v", auth.Name, insertErr)
 				return fmt.Errorf("failed to insert authorizer status: %w", insertErr)
 			}
