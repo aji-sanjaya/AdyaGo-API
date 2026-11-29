@@ -72,6 +72,7 @@ func (s *Service) GetWelcomeMenus(roleID int) ([]MenuItem, error) {
 type rawSidebarRow struct {
 	GroupID   int    `gorm:"column:group_id"`
 	GroupName string `gorm:"column:group_name"`
+	GroupIcon string `gorm:"column:group_icon"`
 	ID        int    `gorm:"column:id"`
 	Name      string `gorm:"column:name"`
 	Path      string `gorm:"column:path"`
@@ -86,6 +87,7 @@ func (s *Service) GetSidebarMenus(roleID int, rootID int) ([]SidebarGroup, error
 		SELECT DISTINCT
 			l2.adw_web_portal_menus_id as group_id,
 			l2.name as group_name,
+			COALESCE(NULLIF(l2.icon, ''), 'layout-dashboard') as group_icon,
 			l3.adw_web_portal_menus_id as id,
 			l3.name as name,
 			COALESCE(l3.path, '') as path,
@@ -117,6 +119,7 @@ func (s *Service) GetSidebarMenus(roleID int, rootID int) ([]SidebarGroup, error
 			grp = &SidebarGroup{
 				GroupID:   r.GroupID,
 				GroupName: r.GroupName,
+				Icon:      r.GroupIcon,
 				Items:     []SidebarItem{},
 			}
 			groupMap[r.GroupID] = grp

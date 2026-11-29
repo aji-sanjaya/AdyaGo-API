@@ -22,6 +22,7 @@ type SidebarItem struct {
 type SidebarGroup struct {
 	GroupID   int           `json:"group_id"`
 	GroupName string        `json:"group_name"`
+	Icon      string        `json:"icon,omitempty"`
 	Items     []SidebarItem `json:"items"`
 }
 

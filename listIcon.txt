@@ -1,0 +1,327 @@
+================================================================================
+FACTORYHUB / ADYAGO - LUCIDE ICON REFERENCE CHEAT SHEET FOR IDEMPIERE
+================================================================================
+Table  : adw_web_portal_menus
+Column : icon
+
+Usage Note:
+Copy the exact string in the [ICON VALUE] column and paste it directly into
+the `icon` column of the `adw_web_portal_menus` table.
+The frontend resolves these values dynamically into Lucide React vector icons
+across the Home Visual App Launcher and the Sidebar Navigation.
+
+Example SQL Update:
+  UPDATE adw_web_portal_menus 
+  SET icon = 'warehouse' 
+  WHERE adw_web_portal_menus_id = 1000004;
+
+================================================================================
+1. DASHBOARDS & EXECUTIVE ANALYTICS
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+dashboard           | LayoutDashboard     | Main dashboard, executive overview
+layout-dashboard    | LayoutDashboard     | Portal home, modular workspace
+chart               | BarChart3           | Performance metrics, statistics
+bar-chart           | BarChart3           | Bar charts, monthly comparisons
+bar-chart-3         | BarChart3           | Standard vertical analytical bars
+pie-chart           | PieChart            | Distribution, cost breakdown
+line-chart          | LineChart           | Trends over time, forecasting
+trending-up         | TrendingUp          | Growth, sales performance, targets
+trending-down       | TrendingDown        | Cost reduction, scrap rate, losses
+activity            | Activity            | Real-time monitoring, heartbeat, logs
+gauge               | Gauge               | KPI dials, machine load, capacity
+
+================================================================================
+2. PROCUREMENT & PURCHASING
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+shopping-cart       | ShoppingCart        | Purchase Orders, Procurement module
+shop                | ShoppingCart        | Buying portal, item catalog
+purchase            | ShoppingCart        | Requisitions, Purchasing department
+procurement         | ShoppingCart        | Direct materials, sourcing
+shopping-bag        | ShoppingBag         | Supplies, consumables, sundries
+package             | Package             | Item delivery, goods receipt, items
+packages            | Package             | Multiple packages, carton management
+package-check       | PackageCheck        | Receipt inspection, verified delivery
+package-plus        | PackagePlus         | New material receipt, receiving line
+package-search      | PackageSearch       | Track shipment, purchase inquiries
+boxes               | Boxes               | Master cartons, bulk inventory
+box                 | Boxes               | Single unit packaging, box tracking
+tag                 | Tag                 | Price list, pricing condition, SKU
+receipt             | Receipt             | Invoice matching, receipt slip, AP
+receipt-text        | ReceiptText         | Vendor bill details, itemized voucher
+inbox               | Inbox               | Inbound requests, incoming orders
+scale               | Scale               | Weight verification, weighbridge
+
+================================================================================
+3. WAREHOUSE, LOGISTICS & SUPPLY CHAIN
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+warehouse           | Warehouse           | Warehouse Management (WMS), storage
+wms                 | Warehouse           | Inventory control, rack allocation
+delivery            | Truck               | Outbound delivery, shipping, dispatch
+truck               | Truck               | Fleet management, transport orders
+container           | Container           | Sea freight, shipping container
+ship                | Ship                | Ocean logistics, import/export cargo
+plane               | Plane               | Air freight, urgent express cargo
+archive             | Archive             | Dead stock, storage archive, history
+barcode             | ScanBarcode         | Barcode scanner, barcode printout
+scan-barcode        | ScanBarcode         | Handheld scanner, bin scanning
+qr-code             | QrCode              | QR verification, pallet tags, mobile
+map-pin             | MapPin              | Warehouse location, storage bins, GPS
+navigation          | Navigation          | Route planning, driver navigation
+
+================================================================================
+4. APPROVALS, GOVERNANCE & QUALITY CONTROL
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+briefcase           | Briefcase           | Requisition approval, executive sign
+approval            | Briefcase           | Multi-tier approval workflow
+clipboard           | ClipboardCheck      | Inspection, audit checklist
+clipboard-check     | ClipboardCheck      | Quality inspection sign-off, audits
+clipboard-list      | ClipboardList       | Standard Operating Procedures (SOP)
+quality             | ShieldCheck         | QA/QC management, QC check sheets
+shield-check        | ShieldCheck         | Quality approval, ISO compliance
+shield              | Shield              | Security, internal audit protection
+shield-alert        | ShieldAlert         | Defect warning, non-conformance (NC)
+award               | Award               | Quality certification, achievements
+badge-check         | BadgeCheck          | Verified document, verified vendor
+file-check          | FileCheck           | Approved contract, verified PO/PR
+history             | History             | Approval logs, audit trail, timeline
+clock               | Clock               | Pending approval, SLA monitoring
+timer               | Timer               | Lead time tracking, countdown
+check-circle        | CheckCircle2        | Task completion, approved status
+alert-triangle      | AlertTriangle       | Discrepancies, rejection notice
+
+================================================================================
+5. SALES & CUSTOMER MANAGEMENT (CRM)
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+sales               | TrendingUp          | Sales department, customer orders
+task                | CheckSquare         | Sales pipeline tasks, CRM activities
+tasks               | CheckSquare         | Action items, salesperson to-do list
+check-square        | CheckSquare         | Milestone tracking, quotation review
+users               | Users               | Customers, business partners, staff
+user                | User                | Customer profile, individual account
+user-check          | UserCheck           | Approved customer credit, authorized
+user-plus           | UserPlus            | New customer onboarding, new lead
+handshake           | Handshake           | Sales contracts, partnerships, deals
+mail                | Mail                | Customer inquiries, notification mail
+phone               | Phone               | Customer call center, telesales
+
+================================================================================
+6. FINANCE & ACCOUNTING
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+finance             | Banknote            | Finance module, GL, journal entry
+cash                | Banknote            | Petty cash, cash management
+banknote            | Banknote            | Cash transactions, currency accounts
+dollar              | DollarSign          | Payments, collections, receivables
+dollar-sign         | DollarSign          | Currency exchange, price valuation
+circle-dollar       | CircleDollarSign    | Cash flow, profit margins, payments
+coins               | Coins               | Small change, cash drawer, coins
+credit-card         | CreditCard          | Corporate card, electronic payments
+wallet              | Wallet              | Budget allocation, departmental wallet
+calculator          | Calculator          | Fixed Assets, depreciation, costing
+calc                | Calculator          | Tax calculations, financial estimates
+landmark            | Landmark            | Bank accounts, treasury, banking
+
+================================================================================
+7. MANUFACTURING, ENGINEERING & MAINTENANCE
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+production          | Factory             | Production floor, work orders (WO)
+factory             | Factory             | Plant operations, shop floor control
+wrench              | Wrench              | Preventive maintenance, repair jobs
+hammer              | Hammer              | Workshop, tooling, machine breakdown
+hardhat             | HardHat             | Safety, EHS, plant floor safety
+hard-hat            | HardHat             | PPE regulations, occupational safety
+cog                 | Cog                 | Machinery parameters, machine setups
+cpu                 | Cpu                 | PLC integration, SCADA, IoT sensors
+workflow            | Workflow            | Routing sheet, BOM (Bill of Materials)
+flame               | Flame               | Thermal processing, welding, stamping
+zap                 | Zap                 | Power consumption, electrical utility
+
+================================================================================
+8. PLANNING, SCHEDULING & MASTER DATA
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+planning            | CalendarDays        | Master Production Schedule (MPS)
+calendar            | Calendar            | Production calendar, shift roster
+calendar-days       | CalendarDays        | Delivery schedules, weekly planning
+database            | Database            | Master data, item master, cost center
+settings            | Settings            | System parameters, preferences
+sliders             | Sliders             | System customization, thresholds
+sliders-horizontal  | SlidersHorizontal   | Advanced filter settings, fine tuning
+filter              | Filter              | Data filtering, search queries
+layers              | Layers              | Multi-tier assemblies, sub-assemblies
+
+================================================================================
+9. SYSTEM, SECURITY & UTILITIES
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+lock                | Lock                | Access restrictions, encrypted data
+key                 | Key                 | Authorization keys, password manager
+globe               | Globe               | Multi-plant, international logistics
+search              | Search              | Global search, lookup screens
+refresh-cw          | RefreshCw           | Data sync, background batch jobs
+send                | Send                | Send document, dispatch notice
+message-square      | MessageSquare       | Internal comments, document remarks
+help-circle         | HelpCircle          | User guide, FAQ, system help
+printer             | Printer             | Form printing, barcode label printer
+download            | Download            | Export data, CSV/Excel download
+upload              | Upload              | Data import, mass upload
+external-link       | ExternalLink        | External portals, third-party web app
+sparkles            | Sparkles            | AI insights, automated suggestions
+
+================================================================================
+10. FOLDERS, REPORTS & DOCUMENTS
+================================================================================
+[ICON VALUE]        | LUCIDE COMPONENT    | BEST FOR
+--------------------+---------------------+-------------------------------------
+folders             | FolderKanban        | Reports module, management reports
+folder              | Folder              | File directory, document category
+folder-open         | FolderOpen          | Active folder, opened dossier
+folder-kanban       | FolderKanban        | Kanban boards, project management
+report              | FolderKanban        | Analytical reports, summary reports
+reports             | FolderKanban        | Standard ERP reports collection
+file-text           | FileText            | Standard document, requisition form
+document            | FileText            | Official memo, documentation
+file-spreadsheet    | FileSpreadsheet     | Spreadsheet reports, Excel exports
+
+================================================================================
+FULL ALPHABETICAL QUICK-REFERENCE LIST (FOR INSTANT COPY-PASTE)
+================================================================================
+activity
+alert-triangle
+approval
+archive
+award
+badge-check
+banknote
+bar-chart
+bar-chart-3
+barcode
+box
+boxes
+briefcase
+calc
+calculator
+calendar
+calendar-days
+cash
+chart
+check-circle
+check-square
+circle-dollar
+clipboard
+clipboard-check
+clipboard-list
+clock
+cog
+coins
+container
+cpu
+credit-card
+dashboard
+database
+delivery
+document
+dollar
+dollar-sign
+download
+external-link
+factory
+file-check
+file-spreadsheet
+file-text
+filter
+finance
+flame
+folder
+folder-kanban
+folder-open
+folders
+gauge
+globe
+hammer
+handshake
+hard-hat
+hardhat
+help-circle
+history
+inbox
+key
+landmark
+layers
+layout-dashboard
+line-chart
+lock
+mail
+map-pin
+message-square
+navigation
+package
+package-check
+package-plus
+package-search
+packages
+phone
+pie-chart
+plane
+planning
+printer
+procurement
+production
+purchase
+qr-code
+quality
+receipt
+receipt-text
+refresh-cw
+report
+reports
+sales
+scale
+scan-barcode
+search
+send
+settings
+shield
+shield-alert
+shield-check
+ship
+shop
+shopping-bag
+shopping-cart
+sliders
+sliders-horizontal
+sparkles
+tag
+task
+tasks
+timer
+trending-down
+trending-up
+truck
+upload
+user
+user-check
+user-plus
+users
+wallet
+warehouse
+wms
+workflow
+wrench
+zap
+================================================================================

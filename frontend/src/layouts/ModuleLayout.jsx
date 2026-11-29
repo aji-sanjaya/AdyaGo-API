@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { dashboardApi, getCachedSidebarMenus } from '../api/dashboard';
 import { notificationApi, getCachedNotifications } from '../api/notification';
+import { renderMenuIcon } from '../utils/iconResolver';
 import {
   ArrowLeft, LayoutDashboard, ShoppingCart, TrendingUp,
   Truck, Warehouse, RefreshCw, LogOut, ChevronRight, ChevronDown, Menu, X,
@@ -427,7 +428,7 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
                                 : 'text-slate-400 group-hover:text-cyan-400'
                             }`}
                           >
-                            {getSubmenuIcon(group.group_name)}
+                            {renderMenuIcon(group.icon, group.group_name, 'w-4 h-4')}
                           </div>
                           <span className="truncate font-semibold">{group.group_name}</span>
                         </div>
@@ -470,14 +471,20 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
                                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 }`}
                               >
-                                {/* Active / Inactive bullet indicator */}
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-all ${
-                                    isChildActive
-                                      ? 'bg-cyan-400 ring-2 ring-cyan-500/30'
-                                      : 'bg-slate-600 group-hover:bg-slate-400'
-                                  }`}
-                                />
+                                {/* Active / Inactive bullet indicator or explicit child icon */}
+                                {child.icon && child.icon !== 'layout-dashboard' ? (
+                                  <div className="flex-shrink-0 opacity-80 group-hover:opacity-100">
+                                    {renderMenuIcon(child.icon, child.name, 'w-3.5 h-3.5')}
+                                  </div>
+                                ) : (
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-all ${
+                                      isChildActive
+                                        ? 'bg-cyan-400 ring-2 ring-cyan-500/30'
+                                        : 'bg-slate-600 group-hover:bg-slate-400'
+                                    }`}
+                                  />
+                                )}
                                 <span className="truncate">{child.name}</span>
                                 {/* NOTE: NO right arrow (ChevronRight) for children / level terbawah */}
                               </NavLink>
@@ -518,7 +525,7 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
                           : 'text-slate-400 group-hover:text-cyan-400'
                       }`}
                     >
-                      {getSubmenuIcon(group.group_name)}
+                      {renderMenuIcon(group.icon, group.group_name, 'w-4 h-4')}
                     </div>
                     <span className="truncate">{group.group_name}</span>
                     {/* NOTE: NO right arrow for leaf menu */}
