@@ -209,10 +209,10 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(menu); }}
-        className={`group relative overflow-hidden rounded-2xl border p-3.5 sm:p-4 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+        className={`group relative overflow-hidden rounded-2xl border backdrop-blur-xl p-3.5 sm:p-4 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
           isDark
             ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:bg-slate-850 hover:shadow-lg`
-            : `bg-white border-slate-200/90 ${theme.borderGlow} hover:bg-slate-50/80 hover:shadow-md`
+            : `bg-white/90 border-slate-200/90 ${theme.borderGlow} hover:bg-slate-50/90 hover:shadow-md`
         }`}
       >
         <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -287,10 +287,10 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(menu); }}
-      className={`group relative overflow-hidden rounded-3xl border p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between ${
+      className={`group relative overflow-hidden rounded-3xl border backdrop-blur-xl p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between ${
         isDark
           ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:shadow-[0_16px_36px_rgba(8,11,20,0.85)]`
-          : `bg-white border-slate-200/90 ${theme.borderGlow} hover:shadow-xl hover:shadow-slate-200/60`
+          : `bg-white/90 border-slate-200/90 ${theme.borderGlow} hover:shadow-xl hover:shadow-slate-200/60`
       }`}
     >
       {/* Dynamic Ambient Background Glow */}

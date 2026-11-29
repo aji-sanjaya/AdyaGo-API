@@ -7,7 +7,7 @@ import ThemeToggle from '../../components/ThemeToggle';
 import { authApi } from '../../api/auth';
 import ModuleCard, { getModuleTheme } from './components/ModuleCard';
 import HomeSkeleton from './components/HomeSkeleton';
-import AntigravityParticles from './components/AntigravityParticles';
+import SpotlightBackground from './components/SpotlightBackground';
 import {
   RefreshCw, LogOut, Sparkles, Search, X, LayoutGrid,
   ListFilter, Building2, Shield, Network, Warehouse,
@@ -171,8 +171,8 @@ export default function HomePage() {
 
   return (
     <div className="relative w-full min-h-screen">
-      {/* Antigravity Interactive Mouse-following Particle Mesh Canvas */}
-      <AntigravityParticles isDark={isDark} />
+      {/* Interactive Ambient Spotlight Background (Linear / Raycast Style) */}
+      <SpotlightBackground isDark={isDark} />
 
       {/* Main Foreground Container */}
       <div className="relative z-10 w-full max-w-7xl mx-auto space-y-5 pb-24 sm:pb-8">
