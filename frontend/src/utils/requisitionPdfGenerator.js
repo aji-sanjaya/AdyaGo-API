@@ -205,7 +205,7 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
   const descriptionText = requisition.description || options.description || '-';
 
   // -------------------------------------------------------------
-  // DYNAMIC SIGNATURE AUTHORIZERS (FROM ADW_RequisitionAuthorizerStatus)
+  // DYNAMIC SIGNATURE AUTHORIZERS (FROM WORKFLOW QUERY / AUTHORIZERS LIST)
   // -------------------------------------------------------------
   const rawAuthorizers = options.authorizers || requisition.authorizers || [];
   let sortedAuthorizers = Array.isArray(rawAuthorizers) ? [...rawAuthorizers] : [];
@@ -217,39 +217,35 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
 
   // Fallback if no authorizers are found
   if (sortedAuthorizers.length === 0) {
-    if (requisition.checked_by_name || requisition.approved_by_name) {
-      sortedAuthorizers = [
-        {
-          name: 'Checked By',
-          user_name: requisition.checked_by_name || 'Checked User',
-          isapproved: requisition.checked_isapproved || 'IP',
-          updated: requisition.checked_date || null,
-          sequence: 10,
-        },
-        {
-          name: 'Approved by',
-          user_name: requisition.approved_by_name || 'Approved User',
-          isapproved: requisition.approved_isapproved || 'IP',
-          updated: requisition.approved_date || null,
-          sequence: 20,
-        },
-      ];
-    } else {
-      sortedAuthorizers = [
-        {
-          name: 'Checked By',
-          user_name: 'Checked User',
-          isapproved: 'IP',
-          sequence: 10,
-        },
-        {
-          name: 'Approved by',
-          user_name: 'Approved User',
-          isapproved: 'IP',
-          sequence: 20,
-        },
-      ];
-    }
+    const costCenterName = requisition.cost_center_name || requisition.cost_center_value || '';
+    const isProduction = /prod|eng|mtn|qc/i.test(costCenterName);
+    const directorRole = isProduction ? 'Director Production' : 'Director Administration';
+    const checkerRole = requisition.responsible_role || (costCenterName ? `${costCenterName} Sec Head` : 'ICT Sec Head');
+
+    sortedAuthorizers = [
+      {
+        name: 'Checked By',
+        node_description: 'Checked By',
+        responsible_role: checkerRole,
+        user_name: requisition.checked_by_name || checkerRole,
+        user_description: checkerRole,
+        doc_status: requisition.checked_isapproved || 'IP',
+        approval_decision: requisition.checked_isapproved === 'AP' ? 'Approve' : 'Pending',
+        updated: requisition.checked_date || null,
+        sequence: 10,
+      },
+      {
+        name: 'Approved By',
+        node_description: 'Approved By',
+        responsible_role: directorRole,
+        user_name: requisition.approved_by_name || directorRole,
+        user_description: directorRole,
+        doc_status: requisition.approved_isapproved || 'IP',
+        approval_decision: requisition.approved_isapproved === 'AP' ? 'Approve' : 'Pending',
+        updated: requisition.approved_date || null,
+        sequence: 20,
+      },
+    ];
   }
 
   // Pre-generate QR Codes for dynamic signature list
@@ -269,19 +265,43 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
     },
   ];
 
-  for (const auth of sortedAuthorizers) {
-    const title = auth.name || 'Authorizer';
-    const signerName = auth.user_name || auth.user_description || 'Authorized User';
-    const statusCode = (auth.doc_status || auth.isapproved || '').toUpperCase();
-    const isApproved = statusCode === 'AP' || statusCode === 'CO';
-    const isRejected = statusCode === 'RE';
+  for (let idx = 0; idx < sortedAuthorizers.length; idx++) {
+    const auth = sortedAuthorizers[idx];
+    let title = (auth.name || auth.node_description || '').trim();
+    if (!title) {
+      // Kolom 2 (idx === 0) -> "Checked By", Kolom 3 (idx === 1) -> "Approved By"
+      title = idx === 0 ? 'Checked By' : 'Approved By';
+    }
+
+    const statusCode = (auth.doc_status || auth.isapproved || auth.approval_status || '').toUpperCase();
+    const decision = (auth.approval_decision || auth.approved_decision || auth.decision || '').toLowerCase();
+    const isApproved = statusCode === 'AP' || statusCode === 'CO' || decision === 'approve' || decision === 'approved';
+    const isRejected = statusCode === 'RE' || decision === 'reject' || decision === 'rejected';
+
+    const responsibleRole = auth.responsible_role || auth.user_description || '';
+
+    // Jika approved_decision masih kosong atau pending -> ganti label text 'Checked User' dengan responsible_role
+    let signerName = '';
+    if (isApproved) {
+      signerName = auth.action_by || auth.user_name || auth.actual_approver || responsibleRole || 'Authorized User';
+    } else {
+      // Status pending atau approved_decision kosong: gunakan responsible_role
+      signerName = responsibleRole;
+      if (!signerName || signerName === 'Checked User' || signerName === 'Approved User' || signerName === 'Authorized User') {
+        signerName = auth.user_name && auth.user_name !== 'Checked User' && auth.user_name !== 'Approved User'
+          ? auth.user_name
+          : (idx === 0 ? 'ICT Sec Head' : 'Director Administration');
+      }
+    }
+
     const updateDate = auth.updated || auth.updated_at;
 
     let qrUrl = null;
     let dateText = '';
     if (isApproved && updateDate) {
       dateText = formatDateTime(updateDate);
-      const qrText = `${title} by ${signerName} on ${updateDate}`;
+      const cleanTitle = title.replace(/\s+by$/i, '');
+      const qrText = `${cleanTitle} by ${signerName} on ${updateDate}`;
       qrUrl = await generateQRCodeDataUrl(qrText);
     } else if (isApproved) {
       dateText = 'Approved';

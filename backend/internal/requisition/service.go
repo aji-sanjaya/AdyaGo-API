@@ -244,11 +244,12 @@ func (s *Service) GetRequisitionDetail(requisitionID int) (*RequisitionDetail, e
 			'' as checked_isapproved,
 			CAST(NULL AS timestamp) as checked_date,
 			'' as approved_isapproved,
-			(SELECT s.updated 
-			 FROM adw_requisitionauthorizerstatus s 
-			 WHERE s.m_requisition_id = r.m_requisition_id 
-			   AND s.docstatus IN ('AP', 'CO')
-			 ORDER BY s.sequence DESC, s.updated DESC 
+			(SELECT a.updated 
+			 FROM adempiere.ad_wf_activity a 
+			 JOIN adempiere.ad_wf_process p ON p.ad_wf_process_id = a.ad_wf_process_id
+			 WHERE p.record_id = r.m_requisition_id 
+			   AND a.wfstate = 'CC'
+			 ORDER BY a.updated DESC 
 			 LIMIT 1) as approved_date
 		FROM m_requisition r
 		LEFT JOIN ad_org o ON o.ad_org_id = r.ad_org_id
@@ -562,17 +563,6 @@ func (s *Service) CreateRequisition(token string, clientID int, userID int, req 
 		return nil, fmt.Errorf("failed to create requisition via API Engine: %w", err)
 	}
 
-	newID := getIDFromResult(res)
-	if newID > 0 {
-		var ccID int
-		if req.CostCenterID != nil {
-			ccID = *req.CostCenterID
-		}
-		if err := s.syncRequisitionAuthorizers(token, newID, clientID, req.OrgID, ccID, userID); err != nil {
-			log.Printf("[Requisition] Warning: failed to sync authorizers for new requisition %d: %v", newID, err)
-		}
-	}
-
 	return res, nil
 }
 
@@ -759,27 +749,6 @@ func (s *Service) UpdateRequisition(token string, requisitionID int, req CreateR
 	res, err := s.idempiereClient.PutModel(token, "m_requisition", requisitionID, payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update requisition via API Engine: %w", err)
-	}
-
-	var ccID int
-	if req.CostCenterID != nil {
-		ccID = *req.CostCenterID
-	}
-	var reqHeader struct {
-		ClientID int `gorm:"column:ad_client_id"`
-		OrgID    int `gorm:"column:ad_org_id"`
-	}
-	_ = s.db.DB.Raw("SELECT ad_client_id, ad_org_id FROM m_requisition WHERE m_requisition_id = ?", requisitionID).Scan(&reqHeader)
-	clientID := reqHeader.ClientID
-	if clientID == 0 {
-		clientID = 1000000
-	}
-	orgID := req.OrgID
-	if orgID == 0 {
-		orgID = reqHeader.OrgID
-	}
-	if err := s.syncRequisitionAuthorizers(token, requisitionID, clientID, orgID, ccID, 0); err != nil {
-		log.Printf("[Requisition] Warning: failed to sync authorizers for requisition %d: %v", requisitionID, err)
 	}
 
 	return res, nil
@@ -1205,11 +1174,9 @@ func (s *Service) GetRequisitionCounts(requisitionID int) (*RequisitionCounts, e
 	`, requisitionID, requisitionID).Scan(&counts.ChangeLogs)
 
 	// 6. Approvals / Authorizers count
-	_ = s.db.DB.Raw(`
-		SELECT COUNT(*)
-		FROM adw_requisitionauthorizerstatus
-		WHERE m_requisition_id = ? AND (isactive IS NULL OR isactive = 'Y')
-	`, requisitionID).Scan(&counts.Approvals)
+	if authorizers, err := s.GetRequisitionAuthorizers(requisitionID); err == nil {
+		counts.Approvals = len(authorizers)
+	}
 
 	return counts, nil
 }
@@ -1541,286 +1508,541 @@ func (s *Service) GetRequisitionOrders(requisitionID int) ([]RequisitionPOItem, 
 }
 
 func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAuthorizerStatus, error) {
-	var list []RequisitionAuthorizerStatus
+	if requisitionID <= 0 {
+		return []RequisitionAuthorizerStatus{}, nil
+	}
 
-	query := `
-		SELECT 
-			s.adw_requisitionauthorizerstatus_id,
-			s.m_requisition_id,
-			s.sequence,
-			s.name,
-			COALESCE(NULLIF(s.docstatus, ''), CASE WHEN s.isapproved = 'Y' THEN 'AP' ELSE 'IP' END) as docstatus,
-			COALESCE(s.description, '') as description,
-			s.updated,
-			s.ad_user_id,
-			COALESCE(u.name, '') as user_name,
-			COALESCE(u.description, '') as user_description
-		FROM adw_requisitionauthorizerstatus s
-		LEFT JOIN ad_user u ON u.ad_user_id = s.ad_user_id
-		WHERE s.m_requisition_id = ? AND (s.isactive IS NULL OR s.isactive = 'Y')
-		ORDER BY s.sequence ASC, s.adw_requisitionauthorizerstatus_id ASC
+	workflowSQL := `
+		WITH RECURSIVE doc_workflow AS (
+			-- 1. Cari workflow instance berdasarkan dokumen
+			SELECT
+				p.AD_WF_Process_ID,
+				p.AD_Workflow_ID,
+				p.AD_Table_ID,
+				p.Record_ID,
+				p.WFState AS Process_WFState,
+				p.Created
+			FROM adempiere.AD_WF_Process p
+			JOIN adempiere.AD_Workflow w
+				ON w.AD_Workflow_ID = p.AD_Workflow_ID
+			WHERE w.Name = 'Process_Requisition'
+			  AND p.Record_ID = ?
+			ORDER BY p.Created DESC
+			LIMIT 1
+		),
+
+		workflow_route AS (
+			-- 2. Starting Node
+			SELECT
+				w.AD_Workflow_ID,
+				w.AD_WF_Node_ID AS Node_ID,
+				1 AS Approval_Level,
+				ARRAY[w.AD_WF_Node_ID]::numeric[] AS Node_Path,
+				NULL::numeric AS Previous_Node_ID,
+				NULL::numeric AS Transition_SeqNo
+			FROM doc_workflow dw
+			JOIN adempiere.AD_Workflow w
+				ON w.AD_Workflow_ID = dw.AD_Workflow_ID
+
+			UNION ALL
+
+			-- 3. Telusuri seluruh Next Node
+			SELECT
+				r.AD_Workflow_ID,
+				nn.AD_WF_Next_ID,
+				r.Approval_Level + 1,
+				r.Node_Path || nn.AD_WF_Next_ID,
+				nn.AD_WF_Node_ID,
+				nn.SeqNo
+			FROM workflow_route r
+			JOIN adempiere.AD_WF_NodeNext nn
+				ON nn.AD_WF_Node_ID = r.Node_ID
+			   AND nn.IsActive = 'Y'
+			WHERE nn.AD_WF_Next_ID IS NOT NULL
+			  AND NOT (nn.AD_WF_Next_ID = ANY(r.Node_Path))
+		),
+
+		-- 4. Hilangkan duplicate node dari recursive route
+		workflow_route_unique AS (
+			SELECT
+				AD_Workflow_ID,
+				Node_ID,
+				Approval_Level,
+				Node_Path,
+				Previous_Node_ID,
+				Transition_SeqNo
+			FROM (
+				SELECT
+					r.*,
+					ROW_NUMBER() OVER (
+						PARTITION BY r.AD_Workflow_ID, r.Node_ID
+						ORDER BY
+							r.Approval_Level,
+							r.Transition_SeqNo NULLS FIRST
+					) AS rn
+				FROM workflow_route r
+			) x
+			WHERE x.rn = 1
+		),
+
+		workflow_detail AS (
+			-- 5. Detail konfigurasi setiap node
+			SELECT
+				r.*,
+				n.Name AS Node_Name,
+				n.Description AS Node_Description,
+				n.Value AS Node_Value,
+				n.Action AS Node_Action,
+				COALESCE(
+					NULLIF(n.AD_WF_Responsible_ID, 0),
+					NULLIF(w.AD_WF_Responsible_ID, 0)
+				) AS Responsible_ID
+			FROM workflow_route_unique r
+			JOIN adempiere.AD_WF_Node n
+				ON n.AD_WF_Node_ID = r.Node_ID
+			JOIN adempiere.AD_Workflow w
+				ON w.AD_Workflow_ID = r.AD_Workflow_ID
+		)
+
+		-- 6. Final Output
+		SELECT
+			dw.AD_WF_Process_ID AS workflow_process_id,
+			dw.Record_ID AS document_id,
+
+			wd.Approval_Level AS approval_level,
+			wd.Transition_SeqNo AS transition_seqno,
+			wd.Node_Name AS approval_step,
+			wd.Node_Description AS node_description,
+			wd.Node_Value AS node_value,
+
+			-- Responsible Role & Organization
+			ro.Name AS responsible_role,
+			org.Name AS responsible_organization,
+
+			-- Applicable Users
+			role_users.Applicable_Users AS applicable_users,
+
+			-- Actual Workflow Activity
+			a.AD_WF_Activity_ID AS ad_wf_activity_id,
+
+			COALESCE(
+				assigned_users.Approver_Name,
+				assigned_user.Name,
+				'Not Assigned'
+			) AS actual_approver,
+
+			-- Approval Status
+			CASE
+				WHEN lower(
+					COALESCE(ar.Result_Info, '') || ' ' ||
+					COALESCE(audit.Audit_Info, '')
+				) ~ '(reject|rejected|deny|denied|declin)'
+					THEN 'Rejected'
+
+				WHEN lower(
+					COALESCE(ar.Result_Info, '') || ' ' ||
+					COALESCE(audit.Audit_Info, '')
+				) ~ '(approve|approved)'
+					THEN 'Approved'
+
+				WHEN a.WFState = 'CC'
+					THEN 'Completed - Verify Result'
+
+				WHEN a.WFState = 'CA'
+					THEN 'Aborted'
+
+				WHEN a.WFState = 'OR'
+					THEN 'In Progress'
+
+				WHEN a.WFState = 'ON'
+					THEN 'Not Started'
+
+				WHEN a.WFState = 'OS'
+					THEN 'Suspended'
+
+				WHEN a.WFState = 'CT'
+					THEN 'Terminated'
+
+				WHEN a.AD_WF_Activity_ID IS NULL
+					THEN 'Not Created'
+
+				ELSE 'Unknown'
+			END AS approval_status,
+
+			-- Approval Decision (Approve / Reject / Pending)
+			CASE
+				-- Belum selesai di-action
+				WHEN a.AD_WF_Activity_ID IS NULL
+					THEN 'Pending'
+
+				WHEN a.Processed <> 'Y'
+					THEN 'Pending'
+
+				WHEN a.WFState IN ('ON', 'OR', 'OS')
+					THEN 'Pending'
+
+				-- Sudah action: cek hasil aktual
+				WHEN lower(COALESCE(ar.Result_Info, ''))
+					 ~ '(reject|rejected|deny|denied|declin)'
+					THEN 'Reject'
+
+				WHEN lower(COALESCE(ar.Result_Info, ''))
+					 ~ '(approve|approved)'
+					THEN 'Approve'
+
+				-- Fallback berdasarkan workflow state
+				WHEN a.WFState = 'CC'
+					THEN 'Approve'
+
+				WHEN a.WFState = 'CA'
+					THEN 'Reject'
+
+				ELSE 'Pending'
+			END AS approval_decision,
+
+			-- Approval Date
+			COALESCE(
+				audit.Decision_Date,
+				ar.Result_Date,
+				CASE
+					WHEN a.Processed = 'Y' THEN a.Updated
+				END
+			) AS approval_date,
+
+			-- Action By
+			COALESCE(
+				audit.Action_User,
+				assigned_user.Name
+			) AS action_by,
+
+			-- Additional Information
+			ar.Result_Info AS result_info,
+			audit.Audit_Info AS audit_info
+
+		FROM workflow_detail wd
+
+		JOIN doc_workflow dw
+			ON dw.AD_Workflow_ID = wd.AD_Workflow_ID
+
+		LEFT JOIN adempiere.AD_WF_Responsible wr
+			ON wr.AD_WF_Responsible_ID = wd.Responsible_ID
+
+		LEFT JOIN adempiere.AD_Role ro
+			ON ro.AD_Role_ID = wr.AD_Role_ID
+
+		LEFT JOIN adempiere.AD_Org org
+			ON org.AD_Org_ID = wr.AD_Org_ID
+
+		-- 7. Applicable Users dari Role
+		LEFT JOIN LATERAL (
+			SELECT
+				STRING_AGG(
+					DISTINCT u.Name,
+					', ' ORDER BY u.Name
+				) AS Applicable_Users
+			FROM adempiere.AD_User_Roles ur
+			JOIN adempiere.AD_User u
+				ON u.AD_User_ID = ur.AD_User_ID
+			WHERE ur.AD_Role_ID = wr.AD_Role_ID
+			  AND ur.IsActive = 'Y'
+			  AND u.IsActive = 'Y'
+		) role_users ON TRUE
+
+		-- 8. Cari actual activity berdasarkan node
+		LEFT JOIN LATERAL (
+			SELECT a1.*
+			FROM adempiere.AD_WF_Activity a1
+			WHERE a1.AD_WF_Process_ID = dw.AD_WF_Process_ID
+			  AND a1.AD_WF_Node_ID = wd.Node_ID
+			ORDER BY
+				a1.Created DESC,
+				a1.AD_WF_Activity_ID DESC
+			LIMIT 1
+		) a ON TRUE
+
+		-- 9. Actual assigned approvers
+		LEFT JOIN LATERAL (
+			SELECT
+				STRING_AGG(
+					DISTINCT u.Name,
+					', ' ORDER BY u.Name
+				) AS Approver_Name
+			FROM adempiere.AD_WF_ActivityApprover ap
+			JOIN adempiere.AD_User u
+				ON u.AD_User_ID = ap.AD_User_ID
+			WHERE ap.AD_WF_Activity_ID = a.AD_WF_Activity_ID
+			  AND ap.IsActive = 'Y'
+			  AND u.IsActive = 'Y'
+		) assigned_users ON TRUE
+
+		LEFT JOIN adempiere.AD_User assigned_user
+			ON assigned_user.AD_User_ID = a.AD_User_ID
+
+		-- 10. Activity Result
+		LEFT JOIN LATERAL (
+			SELECT
+				STRING_AGG(
+					CONCAT(
+						r.AttributeName,
+						' = ',
+						r.AttributeValue
+					),
+					'; '
+				) AS Result_Info,
+				MAX(r.Created) AS Result_Date
+			FROM adempiere.AD_WF_ActivityResult r
+			WHERE r.AD_WF_Activity_ID = a.AD_WF_Activity_ID
+			  AND r.IsActive = 'Y'
+		) ar ON TRUE
+
+		-- 11. Workflow Event Audit
+		LEFT JOIN LATERAL (
+			SELECT
+				MAX(e.Created) FILTER (
+					WHERE e.WFState IN ('CC', 'CA')
+				) AS Decision_Date,
+
+				STRING_AGG(
+					DISTINCT CONCAT_WS(
+						' ',
+						e.Description,
+						e.TextMsg,
+						e.AttributeName,
+						e.NewValue
+					),
+					'; '
+				) AS Audit_Info,
+
+				(
+					SELECT u2.Name
+					FROM adempiere.AD_WF_EventAudit e2
+					JOIN adempiere.AD_User u2
+						ON u2.AD_User_ID = e2.AD_User_ID
+					WHERE e2.AD_WF_Process_ID = a.AD_WF_Process_ID
+					  AND e2.AD_WF_Node_ID = a.AD_WF_Node_ID
+					  AND e2.WFState IN ('CC', 'CA')
+					ORDER BY e2.Created DESC
+					LIMIT 1
+				) AS Action_User
+
+			FROM adempiere.AD_WF_EventAudit e
+			WHERE e.AD_WF_Process_ID = a.AD_WF_Process_ID
+			  AND e.AD_WF_Node_ID = a.AD_WF_Node_ID
+		) audit ON TRUE
+
+		WHERE (
+			wd.Transition_SeqNo = (SELECT c_costcenter_id FROM adempiere.m_requisition WHERE m_requisition_id = dw.Record_ID)
+			OR wd.Transition_SeqNo = 1000005
+			OR a.AD_WF_Activity_ID IS NOT NULL
+		)
+		AND wd.Node_Action = 'C'
+
+		ORDER BY
+			wd.Approval_Level,
+			wd.Transition_SeqNo NULLS FIRST;
 	`
 
-	if err := s.db.DB.Raw(query, requisitionID).Scan(&list).Error; err != nil {
-		return nil, fmt.Errorf("failed to fetch requisition authorizer status: %w", err)
+	type workflowRow struct {
+		WorkflowProcessID       *int64     `gorm:"column:workflow_process_id"`
+		DocumentID              int64      `gorm:"column:document_id"`
+		ApprovalLevel           int        `gorm:"column:approval_level"`
+		TransitionSeqNo         *int64     `gorm:"column:transition_seqno"`
+		ApprovalStep            string     `gorm:"column:approval_step"`
+		NodeDescription         string     `gorm:"column:node_description"`
+		NodeValue               string     `gorm:"column:node_value"`
+		ResponsibleRole         string     `gorm:"column:responsible_role"`
+		ResponsibleOrganization string     `gorm:"column:responsible_organization"`
+		ApplicableUsers         string     `gorm:"column:applicable_users"`
+		ADWFActivityID          *int64     `gorm:"column:ad_wf_activity_id"`
+		ActualApprover          string     `gorm:"column:actual_approver"`
+		ApprovalStatus          string     `gorm:"column:approval_status"`
+		ApprovalDecision        string     `gorm:"column:approval_decision"`
+		ApprovalDate            *time.Time `gorm:"column:approval_date"`
+		ActionBy                string     `gorm:"column:action_by"`
+		ResultInfo              string     `gorm:"column:result_info"`
+		AuditInfo               string     `gorm:"column:audit_info"`
 	}
 
-	// Auto-sync authorizers from matrix if no records exist yet for this requisition
-	if len(list) == 0 && requisitionID > 0 {
-		_ = s.syncRequisitionAuthorizers("", requisitionID, 0, 0, 0, 0)
-		_ = s.db.DB.Raw(query, requisitionID).Scan(&list)
+	var rows []workflowRow
+	if err := s.db.DB.Raw(workflowSQL, requisitionID).Scan(&rows).Error; err != nil {
+		log.Printf("[WorkflowAuthorizer] Error querying workflow authorizers for req %d: %v", requisitionID, err)
+		return nil, fmt.Errorf("failed to fetch workflow authorizers: %w", err)
 	}
 
-	for i := range list {
-		switch strings.ToUpper(strings.TrimSpace(list[i].DocStatus)) {
-		case "AP":
-			list[i].StatusLabel = "Approved"
-		case "CO":
-			list[i].StatusLabel = "Completed"
-		case "IP":
-			list[i].StatusLabel = "In Progress"
-		case "DR":
-			list[i].StatusLabel = "Draft"
-		case "RJ":
-			list[i].StatusLabel = "Rejected"
-		case "VO":
-			list[i].StatusLabel = "Voided"
-		case "CL":
-			list[i].StatusLabel = "Closed"
-		case "NA":
-			list[i].StatusLabel = "Not Approved"
-		case "IN":
-			list[i].StatusLabel = "Invalid"
-		default:
-			if list[i].DocStatus != "" {
-				list[i].StatusLabel = list[i].DocStatus
+	// Fallback to workflow route template if no process instance exists yet (e.g. Draft status)
+	if len(rows) == 0 && requisitionID > 0 {
+		templateSQL := `
+			WITH RECURSIVE wf_route AS (
+				SELECT
+					w.AD_Workflow_ID,
+					w.AD_WF_Node_ID AS Node_ID,
+					1 AS Approval_Level,
+					ARRAY[w.AD_WF_Node_ID]::numeric[] AS Node_Path,
+					NULL::numeric AS Transition_SeqNo
+				FROM adempiere.AD_Workflow w
+				WHERE w.Name = 'Process_Requisition'
+
+				UNION ALL
+
+				SELECT
+					r.AD_Workflow_ID,
+					nn.AD_WF_Next_ID,
+					r.Approval_Level + 1,
+					r.Node_Path || nn.AD_WF_Next_ID,
+					nn.SeqNo
+				FROM wf_route r
+				JOIN adempiere.AD_WF_NodeNext nn ON nn.AD_WF_Node_ID = r.Node_ID AND nn.IsActive = 'Y'
+				WHERE nn.AD_WF_Next_ID IS NOT NULL AND NOT (nn.AD_WF_Next_ID = ANY(r.Node_Path))
+			),
+			wf_unique AS (
+				SELECT DISTINCT ON (r.AD_Workflow_ID, r.Node_ID) r.*
+				FROM wf_route r
+				ORDER BY r.AD_Workflow_ID, r.Node_ID, r.Approval_Level, r.Transition_SeqNo NULLS FIRST
+			)
+			SELECT
+				NULL::bigint AS workflow_process_id,
+				? AS document_id,
+				u.Approval_Level AS approval_level,
+				u.Transition_SeqNo AS transition_seqno,
+				n.Name AS approval_step,
+				n.Description AS node_description,
+				n.Value AS node_value,
+				COALESCE(ro.Name, '') AS responsible_role,
+				'' AS responsible_organization,
+				'' AS applicable_users,
+				NULL::bigint AS ad_wf_activity_id,
+				'Not Assigned' AS actual_approver,
+				'Not Started' AS approval_status,
+				'Pending' AS approval_decision,
+				NULL::timestamp AS approval_date,
+				'' AS action_by,
+				'' AS result_info,
+				'' AS audit_info
+			FROM wf_unique u
+			JOIN adempiere.AD_WF_Node n ON n.AD_WF_Node_ID = u.Node_ID
+			LEFT JOIN adempiere.AD_WF_Responsible wr ON wr.AD_WF_Responsible_ID = COALESCE(NULLIF(n.AD_WF_Responsible_ID, 0))
+			LEFT JOIN adempiere.AD_Role ro ON ro.AD_Role_ID = wr.AD_Role_ID
+			WHERE (
+				u.Transition_SeqNo = (SELECT c_costcenter_id FROM adempiere.m_requisition WHERE m_requisition_id = ?)
+				OR u.Transition_SeqNo = 1000005
+			)
+			AND n.Action = 'C'
+			ORDER BY u.Approval_Level, u.Transition_SeqNo NULLS FIRST;
+		`
+		_ = s.db.DB.Raw(templateSQL, requisitionID, requisitionID).Scan(&rows)
+	}
+
+	var list []RequisitionAuthorizerStatus
+	for i, r := range rows {
+		funcName := resolveWorkflowFunctionName(r.NodeDescription, i, r.ApprovalStep, r.ResponsibleRole)
+
+		docStatus := "IP"
+		statusLabel := "In Progress"
+		dec := strings.ToUpper(strings.TrimSpace(r.ApprovalDecision))
+		if dec == "APPROVE" {
+			docStatus = "AP"
+			statusLabel = "Approved"
+		} else if dec == "REJECT" {
+			docStatus = "RE"
+			statusLabel = "Rejected"
+		} else if r.ApprovalStatus == "Approved" && r.ApprovalDate != nil {
+			docStatus = "AP"
+			statusLabel = "Approved"
+		}
+
+		// Jika approved_decision masih kosong atau pending -> gunakan responsible_role
+		var approverName string
+		if docStatus == "AP" && strings.TrimSpace(r.ActionBy) != "" {
+			approverName = strings.TrimSpace(r.ActionBy)
+		} else if docStatus == "AP" {
+			approverName = resolveWorkflowApproverName(r.ActionBy, r.ActualApprover, r.ApplicableUsers, r.ResponsibleRole)
+		} else {
+			// Pending atau kosong: ganti placeholder/Checked User dengan responsible_role
+			if strings.TrimSpace(r.ResponsibleRole) != "" {
+				approverName = strings.TrimSpace(r.ResponsibleRole)
 			} else {
-				list[i].StatusLabel = "Pending"
+				approverName = resolveWorkflowApproverName(r.ActionBy, r.ActualApprover, r.ApplicableUsers, r.ResponsibleRole)
 			}
 		}
+
+		desc := r.AuditInfo
+		if desc == "" {
+			desc = r.ResultInfo
+		}
+
+		var rowID int64
+		if r.ADWFActivityID != nil && *r.ADWFActivityID > 0 {
+			rowID = *r.ADWFActivityID
+		} else {
+			rowID = int64(i + 1)
+		}
+
+		list = append(list, RequisitionAuthorizerStatus{
+			ID:               rowID,
+			RequisitionID:    int64(requisitionID),
+			Sequence:         float64((i + 1) * 10),
+			Name:             funcName,
+			DocStatus:        docStatus,
+			StatusLabel:      statusLabel,
+			ApprovalDecision: r.ApprovalDecision,
+			ApprovedDecision: r.ApprovalDecision,
+			Description:      desc,
+			UserName:         approverName,
+			UserDescription:  r.ResponsibleRole,
+			ResponsibleRole:  r.ResponsibleRole,
+			Updated:          r.ApprovalDate,
+		})
 	}
 
 	return list, nil
 }
 
-func (s *Service) SyncRequisitionAuthorizers(token string, requisitionID int) error {
-	return s.syncRequisitionAuthorizers(token, requisitionID, 0, 0, 0, 0)
+func resolveWorkflowFunctionName(nodeDesc string, index int, step string, role string) string {
+	cleanDesc := strings.TrimSpace(nodeDesc)
+	if cleanDesc != "" {
+		return cleanDesc
+	}
+	// Fallback when node_description is empty:
+	// Kolom 2 (index 0) = "Checked By", Kolom 3 (index 1) = "Approved By"
+	if index == 0 {
+		return "Checked By"
+	}
+	return "Approved By"
 }
 
-type authorizerDef struct {
-	ID           int64   `gorm:"column:adw_documentauthorizer_id"`
-	ClientID     int64   `gorm:"column:ad_client_id"`
-	OrgID        int64   `gorm:"column:ad_org_id"`
-	CostCenterID int64   `gorm:"column:c_costcenter_id"`
-	DocTypeID    int64   `gorm:"column:c_doctype_id"`
-	Sequence     float64 `gorm:"column:sequence"`
-	Name         string  `gorm:"column:name"`
-	UserID       int64   `gorm:"column:ad_user_id"`
+func resolveWorkflowApproverName(actionBy string, actualApprover string, applicableUsers string, responsibleRole string) string {
+	if strings.TrimSpace(actionBy) != "" {
+		return strings.TrimSpace(actionBy)
+	}
+	if strings.TrimSpace(actualApprover) != "" && strings.ToLower(strings.TrimSpace(actualApprover)) != "not assigned" {
+		return strings.TrimSpace(actualApprover)
+	}
+	if strings.TrimSpace(applicableUsers) != "" {
+		users := strings.Split(applicableUsers, ",")
+		var candidates []string
+		for _, u := range users {
+			trimmed := strings.TrimSpace(u)
+			lower := strings.ToLower(trimmed)
+			if lower == "superuser" || strings.HasPrefix(lower, "api") || lower == "admin" || lower == "system" {
+				continue
+			}
+			if trimmed != "" {
+				candidates = append(candidates, trimmed)
+			}
+		}
+		if len(candidates) > 0 {
+			return candidates[0]
+		}
+		for _, u := range users {
+			trimmed := strings.TrimSpace(u)
+			if trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	if strings.TrimSpace(responsibleRole) != "" {
+		return strings.TrimSpace(responsibleRole)
+	}
+	return "Authorized User"
 }
 
-func (s *Service) syncRequisitionAuthorizers(token string, requisitionID int, clientID int, orgID int, costCenterID int, userID int) error {
-	if requisitionID <= 0 {
-		return nil
-	}
-
-	// 1. Fetch c_costcenter_id and c_doctype_id from m_requisition
-	var docTypeID int
-	var reqRow struct {
-		CostCenterID *int `gorm:"column:c_costcenter_id"`
-		DocTypeID    *int `gorm:"column:c_doctype_id"`
-		ClientID     int  `gorm:"column:ad_client_id"`
-		OrgID        int  `gorm:"column:ad_org_id"`
-	}
-	if err := s.db.DB.Raw("SELECT c_costcenter_id, c_doctype_id, ad_client_id, ad_org_id FROM m_requisition WHERE m_requisition_id = ?", requisitionID).Scan(&reqRow).Error; err == nil {
-		if reqRow.CostCenterID != nil && costCenterID <= 0 {
-			costCenterID = *reqRow.CostCenterID
-		}
-		if reqRow.DocTypeID != nil {
-			docTypeID = *reqRow.DocTypeID
-		}
-		if clientID <= 0 {
-			clientID = reqRow.ClientID
-		}
-		if orgID <= 0 {
-			orgID = reqRow.OrgID
-		}
-	}
-
-	if costCenterID <= 0 {
-		log.Printf("[AuthorizerSync] No cost center associated with requisition %d, skipping authorizer sync", requisitionID)
-		return nil
-	}
-
-	// 2. Query matching authorizers from ADW_DocumentAuthorizer filtering by c_costcenter_id AND c_doctype_id
-	var authorizers []authorizerDef
-	var err error
-
-	if docTypeID > 0 {
-		err = s.db.DB.Raw(`
-			SELECT 
-				adw_documentauthorizer_id,
-				ad_client_id,
-				ad_org_id,
-				c_costcenter_id,
-				c_doctype_id,
-				sequence,
-				name,
-				ad_user_id
-			FROM adw_documentauthorizer
-			WHERE c_costcenter_id = ? 
-			  AND c_doctype_id = ?
-			  AND (isactive IS NULL OR isactive = 'Y')
-			ORDER BY sequence ASC, adw_documentauthorizer_id ASC
-		`, costCenterID, docTypeID).Scan(&authorizers).Error
-	}
-
-	// Fallback to match cost center if none found with exact c_doctype_id
-	if len(authorizers) == 0 {
-		err = s.db.DB.Raw(`
-			SELECT 
-				adw_documentauthorizer_id,
-				ad_client_id,
-				ad_org_id,
-				c_costcenter_id,
-				c_doctype_id,
-				sequence,
-				name,
-				ad_user_id
-			FROM adw_documentauthorizer
-			WHERE c_costcenter_id = ? 
-			  AND (c_doctype_id IS NULL OR c_doctype_id = 0 OR c_doctype_id = ?)
-			  AND (isactive IS NULL OR isactive = 'Y')
-			ORDER BY sequence ASC, adw_documentauthorizer_id ASC
-		`, costCenterID, docTypeID).Scan(&authorizers).Error
-	}
-
-	if err != nil {
-		return fmt.Errorf("failed to query ADW_DocumentAuthorizer: %w", err)
-	}
-
-	if len(authorizers) == 0 {
-		log.Printf("[AuthorizerSync] No authorizers configured in ADW_DocumentAuthorizer for cost center %d and doctype %d", costCenterID, docTypeID)
-		return nil
-	}
-
-	// 3. Check existing authorizer status records for this requisition
-	var existingAuthorizers []struct {
-		ID        int64   `gorm:"column:adw_requisitionauthorizerstatus_id"`
-		UserID    int64   `gorm:"column:ad_user_id"`
-		Sequence  float64 `gorm:"column:sequence"`
-		DocStatus string  `gorm:"column:docstatus"`
-	}
-	s.db.DB.Raw(`
-		SELECT adw_requisitionauthorizerstatus_id, ad_user_id, sequence, docstatus
-		FROM adw_requisitionauthorizerstatus 
-		WHERE m_requisition_id = ? AND (isactive IS NULL OR isactive = 'Y')
-	`, requisitionID).Scan(&existingAuthorizers)
-
-	if len(existingAuthorizers) > 0 {
-		hasApproved := false
-		for _, ea := range existingAuthorizers {
-			st := strings.ToUpper(strings.TrimSpace(ea.DocStatus))
-			if st == "AP" || st == "CO" {
-				hasApproved = true
-				break
-			}
-		}
-
-		if hasApproved {
-			log.Printf("[AuthorizerSync] Requisition %d already has approved sign-offs, keeping existing authorizer status records", requisitionID)
-			return nil
-		}
-
-		if len(existingAuthorizers) == len(authorizers) {
-			identical := true
-			for i := range authorizers {
-				if existingAuthorizers[i].UserID != authorizers[i].UserID || existingAuthorizers[i].Sequence != authorizers[i].Sequence {
-					identical = false
-					break
-				}
-			}
-			if identical {
-				log.Printf("[AuthorizerSync] Authorizers for requisition %d already match cost center %d, skipping duplicate", requisitionID, costCenterID)
-				return nil
-			}
-		}
-
-		// Realign authorizers: remove unapproved ones before inserting new
-		_ = s.db.DB.Exec("DELETE FROM adw_requisitionauthorizerstatus WHERE m_requisition_id = ? AND (docstatus IN ('IP', 'DR', '') OR docstatus IS NULL OR isapproved = 'N')", requisitionID)
-	}
-
-	// 4. Insert each authorizer into ADW_RequisitionAuthorizerStatus
-	creatorID := userID
-	if creatorID <= 0 {
-		creatorID = 100
-	}
-
-	for _, auth := range authorizers {
-		cID := clientID
-		if cID <= 0 {
-			cID = int(auth.ClientID)
-		}
-		oID := orgID
-		if oID <= 0 {
-			oID = int(auth.OrgID)
-		}
-
-		payload := map[string]interface{}{
-			"M_Requisition_ID":          requisitionID,
-			"AD_Client_ID":              cID,
-			"AD_Org_ID":                 oID,
-			"AD_User_ID":                auth.UserID,
-			"Name":                      auth.Name,
-			"Sequence":                  auth.Sequence,
-			"DocStatus":                 "IP",
-			"IsApproved":                false,
-			"IsActive":                  true,
-			"ADW_DocumentAuthorizer_ID": auth.ID,
-		}
-
-		apiSuccess := false
-		if token != "" {
-			if _, err := s.idempiereClient.PostModel(token, "ADW_RequisitionAuthorizerStatus", payload); err == nil {
-				apiSuccess = true
-				log.Printf("[AuthorizerSync] Inserted authorizer '%s' via REST API for requisition %d", auth.Name, requisitionID)
-			} else {
-				log.Printf("[AuthorizerSync] REST API PostModel failed for authorizer '%s': %v. Falling back to DB insert.", auth.Name, err)
-			}
-		}
-
-		if !apiSuccess {
-			insertSQL := `
-				INSERT INTO adw_requisitionauthorizerstatus (
-					adw_requisitionauthorizerstatus_id,
-					adw_requisitionauthorizerstatus_uu,
-					ad_client_id,
-					ad_org_id,
-					m_requisition_id,
-					ad_user_id,
-					sequence,
-					name,
-					docstatus,
-					isapproved,
-					isactive,
-					adw_documentauthorizer_id,
-					created,
-					createdby,
-					updated,
-					updatedby
-				) VALUES (
-					nextidfunc(1000088, 'N'),
-					gen_random_uuid(),
-					?, ?, ?, ?, ?, ?, 'IP', 'N', 'Y', ?,
-					NOW(), ?, NOW(), ?
-				)
-			`
-			if insertErr := s.db.DB.Exec(insertSQL, cID, oID, requisitionID, auth.UserID, auth.Sequence, auth.Name, auth.ID, creatorID, creatorID).Error; insertErr != nil {
-				log.Printf("[AuthorizerSync] Failed to insert authorizer '%s' into adw_requisitionauthorizerstatus: %v", auth.Name, insertErr)
-				return fmt.Errorf("failed to insert authorizer status: %w", insertErr)
-			}
-			log.Printf("[AuthorizerSync] Inserted authorizer '%s' (Seq: %v, User: %d) into adw_requisitionauthorizerstatus for requisition %d", auth.Name, auth.Sequence, auth.UserID, requisitionID)
-		}
-	}
-
-	return nil
-}

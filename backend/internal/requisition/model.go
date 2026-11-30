@@ -221,15 +221,18 @@ type RequisitionPOItem struct {
 }
 
 type RequisitionAuthorizerStatus struct {
-	ID              int64      `json:"id" gorm:"column:adw_requisitionauthorizerstatus_id"`
-	RequisitionID   int64      `json:"requisition_id" gorm:"column:m_requisition_id"`
-	Sequence        float64    `json:"sequence" gorm:"column:sequence"`
-	Name            string     `json:"name" gorm:"column:name"`
-	DocStatus       string     `json:"doc_status" gorm:"column:docstatus"`
-	StatusLabel     string     `json:"status_label" gorm:"-"`
-	Description     string     `json:"description" gorm:"column:description"`
-	UserID          *int64     `json:"user_id" gorm:"column:ad_user_id"`
-	UserName        string     `json:"user_name" gorm:"column:user_name"`
-	UserDescription string     `json:"user_description" gorm:"column:user_description"`
-	Updated         *time.Time `json:"updated" gorm:"column:updated"`
+	ID               int64      `json:"id"`
+	RequisitionID    int64      `json:"requisition_id"`
+	Sequence         float64    `json:"sequence"`
+	Name             string     `json:"name"`
+	DocStatus        string     `json:"doc_status"`
+	StatusLabel      string     `json:"status_label"`
+	ApprovalDecision string     `json:"approval_decision"`
+	ApprovedDecision string     `json:"approved_decision"`
+	Description      string     `json:"description"`
+	UserID           *int64     `json:"user_id"`
+	UserName         string     `json:"user_name"`
+	UserDescription  string     `json:"user_description"`
+	ResponsibleRole  string     `json:"responsible_role"`
+	Updated          *time.Time `json:"updated"`
 }

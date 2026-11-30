@@ -32,18 +32,11 @@ Master configuration table that determines which users must approve a Purchase R
   - `name` (Function name e.g. `Checked By`, `Approved By`, `Legalized By`)
   - `isactive` (`'Y'` / `'N'`)
 
-#### B. Requisition Approval Transaction (`ADW_RequisitionAuthorizerStatus`)
-Custom transaction table tracking actual approval execution and sign-off timestamps for each Purchase Requisition.
-- **Key Columns**:
-  - `adw_requisitionauthorizerstatus_id` (PK)
-  - `m_requisition_id` (FK to `m_requisition`)
-  - `adw_documentauthorizer_id` (FK to master config)
-  - `ad_user_id` (FK to `ad_user` - approver)
-  - `sequence` (integer - sequence order)
-  - `name` (Function name e.g. `Checked By`, `Approved By`, `Legalized By`)
-  - `isapproved` (Status code: `'IP'` = In Progress / Pending, `'AP'` = Approved, `'RE'` = Rejected)
-  - `created` & `createdby` (Creation audit)
-  - `updated` & `updatedby` (Approval execution timestamp & actor)
+#### B. Requisition Approval Workflow (Standard iDempiere Workflow)
+Requisition approval and signatures are now handled natively via standard iDempiere workflow execution (`Process_Requisition` in `AD_WF_Process`, `AD_WF_Activity`, `AD_WF_EventAudit`).
+- Custom tables `ADW_DocumentAuthorizer` (for PR) and `ADW_RequisitionAuthorizerStatus` are **DISCONTINUED / DEPRECATED**.
+- The Approval Tab on `/create-pr` has been removed.
+- PDF preview signature columns are dynamically populated using the recursive iDempiere workflow query (`GetRequisitionAuthorizers` in `backend/internal/requisition/service.go`). Label titles are derived from `node_description` (fallback: Column 2 = `Checked By`, Column 3 = `Approved By`).
 
 #### C. Order Approval Transaction (`ADW_OrderAuthorizerStatus`)
 Custom transaction table tracking approval sign-offs for Purchase Orders (`c_order`).
@@ -63,25 +56,10 @@ Custom transaction table tracking approval sign-offs for Purchase Orders (`c_ord
   - Filtered from `ADW_DocumentAuthorizer` **only** by `c_doctype_id` (matching `c_order.c_doctypetarget_id` or `c_doctype_id`), without requiring `c_costcenter_id`.
 
 ### 2. Synchronization & Population Logic
-- When a Purchase Requisition header is saved, created, or viewed:
-  1. System checks `ADW_DocumentAuthorizer` for rows matching `m_requisition.c_costcenter_id` AND `m_requisition.c_doctype_id`.
-  2. System queries existing rows in `ADW_RequisitionAuthorizerStatus` for `m_requisition_id`.
-  3. Any missing authorizers from the matrix are automatically inserted via iDempiere REST API (`ADW_RequisitionAuthorizerStatus`) with `isapproved = 'IP'` and initial status.
-  4. Backend helper: `syncRequisitionAuthorizers` in `backend/internal/requisition/service.go`.
+- Purchase Requisition approvals are driven directly by standard iDempiere workflow execution (`Process_Requisition`). No syncing to custom tables is required.
+- Purchase Order approvals continue to use `ADW_OrderAuthorizerStatus`.
 
-### 3. Frontend UI Specifications
-- **Approval Tab (`ApprovalTab.jsx`)**:
-  - Located on `CreateRequisitionPage.jsx` (`/create-pr?documentID=...`).
-  - Card-based responsive grid (never use plain HTML tables for approval lists).
-  - Displays:
-    - Sequence badge (`Sequence #10`, etc.)
-    - Function title (`Checked By`, `Approved By`, `Legalized By`)
-    - Approver user details (`user_name`, `user_description`)
-    - Status badge (`Approved` with green dot, `In Progress` with amber dot, `Rejected` with red dot)
-    - Approval timestamp (`updated`)
-  - Security note: Do NOT expose internal table names (e.g. `ADW_RequisitionAuthorizerStatus`) in user-facing UI labels.
-
-### 4. Print Preview & PDF Generation Specifications
+### 3. Print Preview & PDF Generation Specifications
 - **Generator**: `frontend/src/utils/requisitionPdfGenerator.js`
 - **Top Header Box**:
   - Contains Document Meta (Left: Document No, Date, Status; Right: Cost Center, Date Required, Warehouse).

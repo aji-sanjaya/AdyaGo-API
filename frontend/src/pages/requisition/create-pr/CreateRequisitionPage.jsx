@@ -62,7 +62,6 @@ import UploadLinesModal from './components/UploadLinesModal';
 import ChatTab from './components/ChatTab';
 import ChangeLogTab from './components/ChangeLogTab';
 import OrderTab from './components/OrderTab';
-import ApprovalTab from './components/ApprovalTab';
 import PrintPreviewModal from './components/PrintPreviewModal';
 import InvalidDocumentState from '../../../components/common/InvalidDocumentState';
 import PdfJsViewer from '../../../components/common/PdfJsViewer';
@@ -152,7 +151,6 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
   const [chatCount, setChatCount] = useState(0);
   const [changeLogCount, setChangeLogCount] = useState(0);
   const [orderCount, setOrderCount] = useState(0);
-  const [approvalCount, setApprovalCount] = useState(0);
   const [lineCount, setLineCount] = useState(0);
 
   const totalLineCount = linesLoaded ? docLines.length : (lineCount || docHeader?.line_count || 0);
@@ -962,7 +960,6 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
           setChatCount(counts.chats || 0);
           setChangeLogCount(counts.change_logs || 0);
           setOrderCount(counts.orders || 0);
-          setApprovalCount(counts.approvals || 0);
           if (counts.lines !== undefined) {
             setLineCount(counts.lines);
           }
@@ -1122,17 +1119,6 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
           payload,
           session?.token
         );
-        // Force-refresh authorizers from ADW_DocumentAuthorizer matrix
-        requisitionApi.getAuthorizers(targetId, true).then((aRes) => {
-          if (aRes?.data && Array.isArray(aRes.data)) {
-            setApprovalCount(aRes.data.length);
-          }
-        }).catch(() => {});
-        requisitionApi.getRequisitionCounts(targetId).then((cRes) => {
-          if (cRes?.data?.approvals !== undefined) {
-            setApprovalCount(cRes.data.approvals);
-          }
-        }).catch(() => {});
         setSuccessMessage('Requisition header updated successfully.');
         setTimeout(() => setSuccessMessage(null), 4000);
       }
@@ -1198,11 +1184,6 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
         }
       } else {
         await requisitionApi.updateRequisition(targetId, payload, newToken);
-        requisitionApi.getRequisitionCounts(targetId).then((cRes) => {
-          if (cRes?.data?.approvals !== undefined) {
-            setApprovalCount(cRes.data.approvals);
-          }
-        }).catch(() => {});
         setSuccessMessage('Requisition header updated successfully.');
         setTimeout(() => setSuccessMessage(null), 4000);
       }
@@ -1569,27 +1550,6 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => !isNew && handleTabChange('approval')}
-                  disabled={isNew}
-                  title="Approval Status"
-                  className={`whitespace-nowrap py-3.5 px-1 border-b-2 text-xs font-mono font-semibold flex items-center gap-1.5 sm:gap-2 transition-colors ${
-                    isNew
-                      ? 'border-transparent text-slate-500 cursor-not-allowed opacity-50'
-                      : activeTab === 'approval'
-                      ? 'border-cyan-400 text-cyan-400 cursor-pointer'
-                      : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
-                  }`}
-                >
-                  <ShieldCheck className="w-4 h-4 flex-shrink-0" />
-                  <span className="hidden sm:inline">Approval</span>
-                  {!isNew && approvalCount > 0 && (
-                    <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                      {approvalCount}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
                   onClick={() => !isNew && handleTabChange('attachments')}
                   disabled={isNew}
                   title="Attachments"
@@ -1690,7 +1650,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                       isDark ? 'text-slate-200' : 'text-slate-800'
                     }`}
                   >
-                    Loading {activeTab === 'header' ? 'Header Details' : activeTab === 'lines' ? 'Requisition Lines' : activeTab === 'approval' ? 'Approval Workflow' : activeTab === 'attachments' ? 'Attachments' : activeTab === 'chat' ? 'Discussions' : activeTab === 'order' ? 'Linked Orders' : 'Change Log'}...
+                    Loading {activeTab === 'header' ? 'Header Details' : activeTab === 'lines' ? 'Requisition Lines' : activeTab === 'attachments' ? 'Attachments' : activeTab === 'chat' ? 'Discussions' : activeTab === 'order' ? 'Linked Orders' : 'Change Log'}...
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Retrieving latest real-time ERP data from backend
@@ -2764,15 +2724,6 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                   </>
                 )}
               </div>
-            )}
-
-            {/* Tab Content: Approval Tab */}
-            {activeTab === 'approval' && !isNew && (
-              <ApprovalTab
-                targetId={targetId}
-                isDark={isDark}
-                onTotalApprovalsChange={(count) => setApprovalCount(count)}
-              />
             )}
 
             {/* Tab Content: Attachments Tab */}
