@@ -34,6 +34,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		orderGroup.GET("/requisition-line/:id", h.GetRequisitionLineDetail)
 		orderGroup.GET("/:id", h.GetOrderDetail)
 		orderGroup.GET("/:id/lines", h.GetOrderLines)
+		orderGroup.GET("/:id/authorizers", h.GetAuthorizers)
 		orderGroup.GET("/:id/counts", h.GetOrderCounts)
 		orderGroup.POST("", h.CreateOrder)
 		orderGroup.PUT("/:id", h.UpdateOrder)
@@ -730,5 +731,31 @@ func (h *Handler) GetLinkedReceipts(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": rcpts,
+	})
+}
+
+func (h *Handler) GetAuthorizers(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order ID"})
+		return
+	}
+
+	forceSync := c.Query("sync") == "true" || c.Query("refresh") == "true"
+	if forceSync {
+		token := extractToken(c)
+		if err := h.service.SyncOrderAuthorizers(token, id); err != nil {
+			log.Printf("[OrderHandler] Warning: SyncOrderAuthorizers failed for order %d: %v", id, err)
+		}
+	}
+
+	authorizers, err := h.service.GetOrderAuthorizers(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": authorizers,
 	})
 }

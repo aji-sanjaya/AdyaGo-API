@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import Select from 'react-select';
+import { motion, AnimatePresence } from 'framer-motion';
+import Select from '../../../components/ui/SmartSelect';
 import {
   ArrowLeft,
   Save,
@@ -39,6 +40,7 @@ import {
   Building2,
   Calendar,
   Image,
+  ShieldCheck,
 } from 'lucide-react';
 import { idempiereConfig } from '../../../config/idempiere';
 import { useAuth } from '../../../context/AuthContext';
@@ -52,6 +54,7 @@ import { decryptDocumentId, encryptDocumentId } from '../../../utils/crypto';
 import ReauthModal from '../../../components/common/ReauthModal';
 import ConfirmDeleteModal from '../../../components/common/ConfirmDeleteModal';
 import OrderLineForm from './components/OrderLineForm';
+import OrderApprovalTab from './components/OrderApprovalTab';
 import LinkedRequisitionsTab from './components/LinkedRequisitionsTab';
 import LinkedReceiptsTab from './components/LinkedReceiptsTab';
 import OrderChatTab from './components/OrderChatTab';
@@ -147,7 +150,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   // Form Fields State
   const [orgId, setOrgId] = useState(isNew && orgIdDefault ? orgIdDefault : '');
   const [warehouseId, setWarehouseId] = useState(isNew && warehouseIdDefault ? warehouseIdDefault : '');
-  const [docTypeTargetId, setDocTypeTargetId] = useState(idempiereConfig.createPo.defaults.docTypeId);
+  const [docTypeTargetId, setDocTypeTargetId] = useState(idempiereConfig.createPo.defaults.docTypeId || 1000016);
   const [dateOrdered, setDateOrdered] = useState(todayStr);
   const [datePromised, setDatePromised] = useState(todayStr);
   const [vendorId, setVendorId] = useState('');
@@ -223,6 +226,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   const [requisitionCount, setRequisitionCount] = useState(0);
   const [receiptCount, setReceiptCount] = useState(0);
   const [lineCount, setLineCount] = useState(0);
+  const [approvalCount, setApprovalCount] = useState(0);
 
   const totalLineCount = linesLoaded ? docLines.length : (lineCount || docHeader?.line_count || 0);
   const totalAttachmentCount = attachments.length > 0 ? attachments.length : attachmentCount;
@@ -280,7 +284,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
       if (populateForm) {
         setOrgId(header.ad_org_id ? Number(header.ad_org_id) : (orgIdDefault ? Number(orgIdDefault) : ''));
         setWarehouseId(header.m_warehouse_id ? Number(header.m_warehouse_id) : (warehouseIdDefault ? Number(warehouseIdDefault) : ''));
-        setDocTypeTargetId(header.c_doctypetarget_id || idempiereConfig.createPo.defaults.docTypeId);
+        setDocTypeTargetId(header.c_doctypetarget_id ? Number(header.c_doctypetarget_id) : (header.c_doctype_id ? Number(header.c_doctype_id) : (idempiereConfig.createPo.defaults.docTypeId || 1000016)));
         setDateOrdered(header.dateordered ? header.dateordered.split('T')[0] : todayStr);
         setDatePromised(header.datepromised ? header.datepromised.split('T')[0] : todayStr);
         setVendorId(header.c_bpartner_id || '');
@@ -430,8 +434,11 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           if (optData.vendors && optData.vendors.length > 0) {
             setVendorOptions(optData.vendors);
           }
-          if (isNew && optData.taxes && optData.taxes.length > 0) {
-            setTaxId((prev) => prev || optData.taxes[0].id);
+          if (isNew) {
+            setDocTypeTargetId((prev) => prev || idempiereConfig.createPo.defaults.docTypeId || 1000016);
+            if (optData.taxes && optData.taxes.length > 0) {
+              setTaxId((prev) => prev || optData.taxes[0].id);
+            }
           }
         }
 
@@ -442,6 +449,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           setChangeLogCount(counts.change_logs || 0);
           setRequisitionCount(counts.requisitions || 0);
           setReceiptCount(counts.receipts || 0);
+          setApprovalCount(counts.approvals || 0);
           if (counts.lines !== undefined) {
             setLineCount(counts.lines);
           }
@@ -559,20 +567,24 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
     return allOrgList;
   }, [allOrgList, isAllOrgsContext, orgIdDefault, session?.contextDetails?.orgName, isNew, orgId]);
 
-  // Vendor async search
-  const handleVendorSearch = async (searchTerm) => {
-    if (!searchTerm || searchTerm.length < 2) return;
+  // Vendor search
+  const handleVendorSearch = (searchTerm, actionMeta) => {
+    if (actionMeta?.action !== 'input-change') return;
+    if (!searchTerm || searchTerm.trim().length < 2) return;
     setLoadingVendors(true);
-    try {
-      const res = await orderApi.searchVendors(clientId, searchTerm);
-      if (res && res.data) {
-        setVendorOptions(res.data);
-      }
-    } catch (err) {
-      console.error('Failed to search vendors:', err);
-    } finally {
-      setLoadingVendors(false);
-    }
+    orderApi
+      .searchVendors(clientId, searchTerm.trim())
+      .then((res) => {
+        if (res && res.data) {
+          setVendorOptions(res.data);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to search vendors:', err);
+      })
+      .finally(() => {
+        setLoadingVendors(false);
+      });
   };
 
   // Submit Header Form (Save / Create)
@@ -626,8 +638,12 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
 
     try {
       if (isNew) {
-        const res = await orderApi.createOrder(payload, session?.token);
-        const newId = res.data?.id;
+        const res = await orderApi.createOrder(
+          payload,
+          { client_id: clientId, user_id: userId },
+          session?.token
+        );
+        const newId = res.data?.id || res.id;
         setSuccessMessage('Purchase Order created successfully!');
         if (newId) {
           const encId = encryptDocumentId(String(newId));
@@ -639,9 +655,15 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         await orderApi.updateOrder(targetId, payload, session?.token);
         setSuccessMessage('Purchase Order header updated successfully.');
         setTimeout(() => setSuccessMessage(null), 4000);
-        const detailRes = await orderApi.getOrder(targetId);
+        const [detailRes, countsRes] = await Promise.all([
+          orderApi.getOrder(targetId),
+          orderApi.getOrderCounts(targetId).catch(() => ({ data: null })),
+        ]);
         if (detailRes && detailRes.data) {
           applyRecordData(detailRes.data.header || detailRes.data, null, true);
+        }
+        if (countsRes && countsRes.data) {
+          setApprovalCount(countsRes.data.approvals || 0);
         }
       }
     } catch (err) {
@@ -703,8 +725,12 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
       };
 
       if (isNew) {
-        const res = await orderApi.createOrder(payload, newToken);
-        const newId = res.data?.id;
+        const res = await orderApi.createOrder(
+          payload,
+          { client_id: clientId, user_id: userId },
+          newToken
+        );
+        const newId = res.data?.id || res.id;
         setSuccessMessage('Purchase Order created successfully!');
         if (newId) {
           const encId = encryptDocumentId(String(newId));
@@ -1244,7 +1270,12 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           rawToken={rawParam}
         />
       ) : (
-        <div className="space-y-6 animate-fadeIn w-full min-w-0">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="space-y-6 w-full min-w-0"
+        >
           {/* Top Header / Breadcrumb */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -1277,7 +1308,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
             {/* Top Right Action Icons Bar */}
             <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
               {/* Back to List */}
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={() => navigate('/create-po')}
                 disabled={submitting || processingAction || deletingDoc}
@@ -1290,11 +1323,13 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                 }`}
               >
                 <ArrowLeft className="w-4 h-4" />
-              </button>
+              </motion.button>
 
               {/* Save Changes / Create Order */}
               {!isReadOnly && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={handleSubmit}
                   disabled={submitting || processingAction || deletingDoc}
@@ -1307,12 +1342,14 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                </button>
+                </motion.button>
               )}
 
               {/* Document Action (Gear Icon) */}
               {!isNew && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={() => {
                     setActionPendingConfirm(null);
@@ -1332,12 +1369,14 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                   ) : (
                     <Settings className="w-4 h-4" />
                   )}
-                </button>
+                </motion.button>
               )}
 
               {/* Print Document (Printer Icon) */}
               {!isNew && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={handleOpenPrintModal}
                   disabled={submitting || processingAction || deletingDoc}
@@ -1350,12 +1389,14 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                   }`}
                 >
                   <Printer className="w-4 h-4" />
-                </button>
+                </motion.button>
               )}
 
               {/* Delete Document (Trash Icon) */}
               {!isNew && !isReadOnly && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={() => setShowDeleteDocModal(true)}
                   disabled={submitting || processingAction || deletingDoc}
@@ -1368,7 +1409,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                   ) : (
                     <Trash2 className="w-4 h-4" />
                   )}
-                </button>
+                </motion.button>
               )}
             </div>
           </div>
@@ -1434,6 +1475,28 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                   {!isNew && totalLineCount > 0 && (
                     <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
                       {totalLineCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => !isNew && handleTabChange('approval')}
+                  disabled={isNew}
+                  title="Approval Status"
+                  className={`whitespace-nowrap py-3.5 px-1 border-b-2 text-xs font-mono font-semibold flex items-center gap-1.5 sm:gap-2 transition-colors ${
+                    isNew
+                      ? 'border-transparent text-slate-500 cursor-not-allowed opacity-50'
+                      : activeTab === 'approval'
+                      ? 'border-cyan-400 text-cyan-400 cursor-pointer'
+                      : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4 flex-shrink-0" />
+                  <span className="hidden sm:inline">Approval</span>
+                  {!isNew && approvalCount > 0 && (
+                    <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+                      {approvalCount}
                     </span>
                   )}
                 </button>
@@ -1632,15 +1695,21 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             value={
                               options?.doctypes
                                 ?.map((dt) => ({ value: dt.id, label: dt.label || dt.text || dt.name }))
-                                .find((dt) => Number(dt.value) === Number(docTypeTargetId)) ||
-                              (docTypeTargetId ? { value: docTypeTargetId, label: `Doc Type (${docTypeTargetId})` } : null)
+                                .find((dt) => Number(dt.value) === Number(docTypeTargetId || 1000016)) ||
+                              {
+                                value: Number(docTypeTargetId || 1000016),
+                                label:
+                                  options?.doctypes?.find((dt) => Number(dt.id || dt.value) === Number(docTypeTargetId || 1000016))?.name ||
+                                  'Purchase Order',
+                              }
                             }
-                            onChange={(opt) => setDocTypeTargetId(opt ? opt.value : '')}
+                            onChange={(opt) => setDocTypeTargetId(opt ? Number(opt.value) : 1000016)}
                             options={options?.doctypes?.map((dt) => ({ value: dt.id, label: dt.label || dt.text || dt.name })) || []}
                             styles={formSelectStyles}
                             placeholder="- Select Doc Type -"
                             isDisabled={true}
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1665,6 +1734,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             isDisabled={isReadOnly || hasLines}
                             isClearable
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1689,6 +1759,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             isDisabled={isReadOnly}
                             isClearable
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1737,6 +1808,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             isDisabled={isReadOnly || hasLines || !isNew}
                             isSearchable
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1768,7 +1840,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                               setVendorId(opt ? opt.value : '');
                               setVendorContactId('');
                             }}
-                            onInputChange={handleVendorSearch}
+                            onInputChange={(val, action) => handleVendorSearch(val, action)}
                             options={vendorOptions.map((v) => ({
                               value: v.id,
                               label:
@@ -1783,6 +1855,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             isSearchable
                             isLoading={loadingVendors}
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1812,6 +1885,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             isSearchable
                             isClearable
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1873,6 +1947,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             styles={formSelectStyles}
                             isDisabled={isReadOnly}
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1896,6 +1971,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             placeholder="- Select Purchase Tax -"
                             isDisabled={isReadOnly || hasLines}
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                           {hasLines && (
@@ -1949,6 +2025,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             placeholder="- Select Warehouse -"
                             isDisabled={isReadOnly}
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1972,6 +2049,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             placeholder="- Select Price List -"
                             isDisabled={isReadOnly}
                             menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -1996,54 +2074,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                             isDisabled={isReadOnly}
                             isClearable
                             menuPlacement="auto"
-                            menuPosition="fixed"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Checked By */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 sm:items-center gap-2 sm:gap-4">
-                        <label className="text-left sm:text-right text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-                          Checked By <span className="text-rose-500 ml-0.5">*</span>
-                        </label>
-                        <div className="col-span-1 sm:col-span-2">
-                          <Select
-                            value={
-                              options?.users
-                                ?.map((u) => ({ value: u.id, label: u.label || u.text || u.name }))
-                                .find((u) => Number(u.value) === Number(checkedById)) || null
-                            }
-                            onChange={(opt) => setCheckedById(opt ? opt.value : '')}
-                            options={options?.users?.map((u) => ({ value: u.id, label: u.label || u.text || u.name })) || []}
-                            styles={formSelectStyles}
-                            placeholder="- Select -"
-                            isDisabled={isReadOnly}
-                            isClearable
-                            menuPlacement="auto"
-                            menuPosition="fixed"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Approved By */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 sm:items-center gap-2 sm:gap-4">
-                        <label className="text-left sm:text-right text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-                          Approved By <span className="text-rose-500 ml-0.5">*</span>
-                        </label>
-                        <div className="col-span-1 sm:col-span-2">
-                          <Select
-                            value={
-                              options?.users
-                                ?.map((u) => ({ value: u.id, label: u.label || u.text || u.name }))
-                                .find((u) => Number(u.value) === Number(approvedById)) || null
-                            }
-                            onChange={(opt) => setApprovedById(opt ? opt.value : '')}
-                            options={options?.users?.map((u) => ({ value: u.id, label: u.label || u.text || u.name })) || []}
-                            styles={formSelectStyles}
-                            placeholder="- Select -"
-                            isDisabled={isReadOnly}
-                            isClearable
-                            menuPlacement="auto"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                             menuPosition="fixed"
                           />
                         </div>
@@ -2140,30 +2171,6 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                                 : 'bg-slate-50 border-slate-200 text-slate-900'
                             }`}
                           />
-                        </div>
-                      </div>
-
-                      {/* Status */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 sm:items-center gap-2 sm:gap-4">
-                        <label className="text-left sm:text-right text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
-                          Status
-                        </label>
-                        <div className="col-span-1 sm:col-span-2 flex items-center h-[38px]">
-                          <span
-                            className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-mono font-bold ${
-                              ['NA', 'VO', 'RE'].includes(currentDocStatus)
-                                ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                                : ['CO', 'CL', 'AP'].includes(currentDocStatus)
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                : currentDocStatus === 'IP'
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                                : currentDocStatus === 'DR'
-                                ? 'bg-slate-500/15 text-slate-400 border border-slate-500/30'
-                                : 'bg-blue-500/15 text-blue-400 border border-blue-500/30'
-                            }`}
-                          >
-                            {displayStatus}
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -2680,6 +2687,15 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
               </div>
             )}
 
+            {/* TAB CONTENT: APPROVAL */}
+            {!tabLoading && activeTab === 'approval' && !isNew && (
+              <OrderApprovalTab
+                targetId={targetId}
+                isDark={isDark}
+                onTotalApprovalsChange={(count) => setApprovalCount(count)}
+              />
+            )}
+
             {/* TAB CONTENT: REQUISITIONS */}
             {!tabLoading && activeTab === 'requisitions' && !isNew && (
               <div className="p-6 sm:p-8">
@@ -2930,7 +2946,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
               </div>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Delete Line Modal */}

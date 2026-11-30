@@ -161,7 +161,15 @@ export const orderApi = {
     return dedupedGet(`/orders/requisition-line/${id}`, { params });
   },
 
-  createOrder: async (data, params = {}, token = '') => {
+  createOrder: async (data, paramsOrToken = {}, maybeToken = '') => {
+    let params = {};
+    let token = '';
+    if (typeof paramsOrToken === 'string') {
+      token = paramsOrToken;
+    } else if (paramsOrToken && typeof paramsOrToken === 'object') {
+      params = paramsOrToken;
+      token = typeof maybeToken === 'string' ? maybeToken : '';
+    }
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const response = await api.post('/orders', data, { params, headers });
     return response.data;
@@ -179,7 +187,15 @@ export const orderApi = {
     return response.data;
   },
 
-  createOrderLine: async (id, data, params = {}, token = '') => {
+  createOrderLine: async (id, data, paramsOrToken = {}, maybeToken = '') => {
+    let params = {};
+    let token = '';
+    if (typeof paramsOrToken === 'string') {
+      token = paramsOrToken;
+    } else if (paramsOrToken && typeof paramsOrToken === 'object') {
+      params = paramsOrToken;
+      token = typeof maybeToken === 'string' ? maybeToken : '';
+    }
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const response = await api.post(`/orders/${id}/lines`, data, { params, headers });
     return response.data;
@@ -265,6 +281,14 @@ export const orderApi = {
 
   getLinkedReceipts: async (id) => {
     return dedupedGet(`/orders/${id}/receipts`);
+  },
+
+  getOrderAuthorizers: async (id, forceSync = false) => {
+    return api
+      .get(`/orders/${id}/authorizers`, {
+        params: forceSync ? { sync: true } : {},
+      })
+      .then((res) => res.data);
   },
 };
 

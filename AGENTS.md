@@ -45,6 +45,23 @@ Custom transaction table tracking actual approval execution and sign-off timesta
   - `created` & `createdby` (Creation audit)
   - `updated` & `updatedby` (Approval execution timestamp & actor)
 
+#### C. Order Approval Transaction (`ADW_OrderAuthorizerStatus`)
+Custom transaction table tracking approval sign-offs for Purchase Orders (`c_order`).
+- **Key Columns**:
+  - `adw_orderauthorizerstatus_id` (PK via `nextidfunc(1000089, 'N')`)
+  - `adw_orderauthorizerstatus_uu` (UUID)
+  - `c_order_id` (FK to `c_order`)
+  - `ad_client_id` & `ad_org_id`
+  - `ad_user_id` (FK to `ad_user` - approver)
+  - `sequence` (numeric)
+  - `name` (Function name e.g. `Checked By`, `Approved By`)
+  - `docstatus` (`'IP'` = In Progress, `'AP'` = Approved, `'RE'` = Rejected)
+  - `isapproved` (`'N'` or `'Y'`)
+  - `isactive` (`'Y'`)
+  - `created` & `createdby` / `updated` & `updatedby`
+- **Matching Rule**:
+  - Filtered from `ADW_DocumentAuthorizer` **only** by `c_doctype_id` (matching `c_order.c_doctypetarget_id` or `c_doctype_id`), without requiring `c_costcenter_id`.
+
 ### 2. Synchronization & Population Logic
 - When a Purchase Requisition header is saved, created, or viewed:
   1. System checks `ADW_DocumentAuthorizer` for rows matching `m_requisition.c_costcenter_id` AND `m_requisition.c_doctype_id`.

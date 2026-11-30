@@ -1038,11 +1038,19 @@ func (s *Service) CreateOrder(req *CreateOrderRequest, clientID, userID int, tok
 		priority = s.cfg.ERP.PODefaultPriority
 	}
 
+	docTypeID := req.DocTypeID
+	if docTypeID <= 0 {
+		docTypeID = s.cfg.ERP.PODocTypeID
+	}
+	if docTypeID <= 0 {
+		docTypeID = 1000016
+	}
+
 	payload := map[string]interface{}{
 		"AD_Client_ID":            clientID,
 		"AD_Org_ID":               req.OrgID,
 		"M_Warehouse_ID":          req.WarehouseID,
-		"C_DocTypeTarget_ID":      req.DocTypeID,
+		"C_DocTypeTarget_ID":      docTypeID,
 		"M_PriceList_ID":          req.PriceListID,
 		"DateOrdered":             req.DateOrdered,
 		"DatePromised":            datePromised,
@@ -1058,8 +1066,13 @@ func (s *Service) CreateOrder(req *CreateOrderRequest, clientID, userID int, tok
 		"PaymentRule":             s.cfg.ERP.PODefaultPaymentRule,
 		"SalesRep_ID":             userID,
 		"C_Tax_ID":                req.TaxID,
-		"ADW_AD_User_Checked_ID":  req.CheckedByID,
-		"ADW_AD_User_Approved_ID": req.ApprovedByID,
+	}
+
+	if req.CheckedByID != nil && *req.CheckedByID > 0 {
+		payload["ADW_AD_User_Checked_ID"] = *req.CheckedByID
+	}
+	if req.ApprovedByID != nil && *req.ApprovedByID > 0 {
+		payload["ADW_AD_User_Approved_ID"] = *req.ApprovedByID
 	}
 
 	if req.ADUserID != nil && *req.ADUserID > 0 {
@@ -1084,6 +1097,11 @@ func (s *Service) CreateOrder(req *CreateOrderRequest, clientID, userID int, tok
 	}
 
 	orderID := getIDFromResult(res)
+	if orderID > 0 {
+		if err := s.syncOrderAuthorizers(token, orderID, clientID, req.OrgID, docTypeID, userID); err != nil {
+			log.Printf("[Order] Warning: failed to sync authorizers for new order %d: %v", orderID, err)
+		}
+	}
 	return orderID, nil
 }
 
@@ -1129,11 +1147,11 @@ func (s *Service) UpdateOrder(orderID int, req *UpdateOrderRequest, token string
 	if req.PaymentTermID != nil && *req.PaymentTermID > 0 {
 		payload["C_PaymentTerm_ID"] = *req.PaymentTermID
 	}
-	if req.CheckedByID > 0 {
-		payload["ADW_AD_User_Checked_ID"] = req.CheckedByID
+	if req.CheckedByID != nil && *req.CheckedByID > 0 {
+		payload["ADW_AD_User_Checked_ID"] = *req.CheckedByID
 	}
-	if req.ApprovedByID > 0 {
-		payload["ADW_AD_User_Approved_ID"] = req.ApprovedByID
+	if req.ApprovedByID != nil && *req.ApprovedByID > 0 {
+		payload["ADW_AD_User_Approved_ID"] = *req.ApprovedByID
 	}
 	if req.TaxID > 0 {
 		payload["C_Tax_ID"] = req.TaxID
@@ -1148,6 +1166,10 @@ func (s *Service) UpdateOrder(orderID int, req *UpdateOrderRequest, token string
 	_, err := s.idempiereClient.PutModel(token, "c_order", orderID, payload)
 	if err != nil {
 		return fmt.Errorf("failed to update order in iDempiere: %w", err)
+	}
+
+	if err := s.syncOrderAuthorizers(token, orderID, 0, req.OrgID, req.DocTypeID, 0); err != nil {
+		log.Printf("[Order] Warning: failed to sync authorizers on update for order %d: %v", orderID, err)
 	}
 
 	return nil
@@ -1723,6 +1745,7 @@ func (s *Service) DeleteAttachment(token string, orderID int, fileName string) e
 
 type OrderCounts struct {
 	Lines        int `json:"lines"`
+	Approvals    int `json:"approvals"`
 	Requisitions int `json:"requisitions"`
 	Receipts     int `json:"receipts"`
 	Attachments  int `json:"attachments"`
@@ -1739,6 +1762,22 @@ func (s *Service) GetOrderCounts(orderID int) (*OrderCounts, error) {
 		FROM c_orderline 
 		WHERE c_order_id = ? AND isactive = 'Y'
 	`, orderID).Scan(&counts.Lines)
+
+	// 2. Approvals / Authorizers count
+	_ = s.db.DB.Raw(`
+		SELECT COUNT(*)
+		FROM adw_orderauthorizerstatus
+		WHERE c_order_id = ? AND (isactive IS NULL OR isactive = 'Y')
+	`, orderID).Scan(&counts.Approvals)
+
+	if counts.Approvals == 0 {
+		_ = s.syncOrderAuthorizers("", orderID, 0, 0, 0, 0)
+		_ = s.db.DB.Raw(`
+			SELECT COUNT(*)
+			FROM adw_orderauthorizerstatus
+			WHERE c_order_id = ? AND (isactive IS NULL OR isactive = 'Y')
+		`, orderID).Scan(&counts.Approvals)
+	}
 
 	// 2. Linked Requisitions count
 	_ = s.db.DB.Raw(`
@@ -2226,4 +2265,263 @@ func (s *Service) GetLinkedReceipts(orderID int) ([]LinkedReceiptItem, error) {
 	}
 
 	return receipts, nil
+}
+
+// 22. Order Authorizers / Approval Status
+func (s *Service) GetOrderAuthorizers(orderID int) ([]OrderAuthorizerStatus, error) {
+	var list []OrderAuthorizerStatus
+
+	query := `
+		SELECT 
+			oas.adw_orderauthorizerstatus_id,
+			oas.c_order_id,
+			oas.sequence,
+			oas.name,
+			oas.docstatus,
+			oas.description,
+			oas.updated,
+			oas.ad_user_id,
+			COALESCE(u.name, '') as user_name,
+			COALESCE(u.description, '') as user_description
+		FROM adw_orderauthorizerstatus oas
+		LEFT JOIN ad_user u ON u.ad_user_id = oas.ad_user_id
+		WHERE oas.c_order_id = ? AND (oas.isactive IS NULL OR oas.isactive = 'Y')
+		ORDER BY oas.sequence ASC, oas.adw_orderauthorizerstatus_id ASC
+	`
+	if err := s.db.DB.Raw(query, orderID).Scan(&list).Error; err != nil {
+		return nil, fmt.Errorf("failed to get order authorizers: %w", err)
+	}
+
+	// Auto-sync if no authorizers found yet
+	if len(list) == 0 {
+		_ = s.syncOrderAuthorizers("", orderID, 0, 0, 0, 0)
+		_ = s.db.DB.Raw(query, orderID).Scan(&list)
+	}
+
+	for i := range list {
+		switch strings.ToUpper(strings.TrimSpace(list[i].DocStatus)) {
+		case "AP", "CO":
+			list[i].StatusLabel = "Approved"
+		case "IP":
+			list[i].StatusLabel = "In Progress"
+		case "DR":
+			list[i].StatusLabel = "Draft"
+		case "RJ", "RE":
+			list[i].StatusLabel = "Rejected"
+		case "VO":
+			list[i].StatusLabel = "Voided"
+		case "CL":
+			list[i].StatusLabel = "Closed"
+		case "NA":
+			list[i].StatusLabel = "Not Approved"
+		case "IN":
+			list[i].StatusLabel = "Invalid"
+		default:
+			if list[i].DocStatus != "" {
+				list[i].StatusLabel = list[i].DocStatus
+			} else {
+				list[i].StatusLabel = "Pending"
+			}
+		}
+	}
+
+	return list, nil
+}
+
+func (s *Service) SyncOrderAuthorizers(token string, orderID int) error {
+	return s.syncOrderAuthorizers(token, orderID, 0, 0, 0, 0)
+}
+
+type orderAuthorizerDef struct {
+	ID        int64   `gorm:"column:adw_documentauthorizer_id"`
+	ClientID  int64   `gorm:"column:ad_client_id"`
+	OrgID     int64   `gorm:"column:ad_org_id"`
+	DocTypeID int64   `gorm:"column:c_doctype_id"`
+	Sequence  float64 `gorm:"column:sequence"`
+	Name      string  `gorm:"column:name"`
+	UserID    int64   `gorm:"column:ad_user_id"`
+}
+
+func (s *Service) syncOrderAuthorizers(token string, orderID int, clientID int, orgID int, docTypeID int, userID int) error {
+	if orderID <= 0 {
+		return nil
+	}
+
+	// 1. Fetch c_doctypetarget_id, c_doctype_id, ad_client_id, ad_org_id from c_order
+	var orderRow struct {
+		DocTypeTargetID *int `gorm:"column:c_doctypetarget_id"`
+		DocTypeID       *int `gorm:"column:c_doctype_id"`
+		ClientID        int  `gorm:"column:ad_client_id"`
+		OrgID           int  `gorm:"column:ad_org_id"`
+		CreatedBy       int  `gorm:"column:createdby"`
+	}
+	if err := s.db.DB.Raw("SELECT c_doctypetarget_id, c_doctype_id, ad_client_id, ad_org_id, createdby FROM c_order WHERE c_order_id = ?", orderID).Scan(&orderRow).Error; err == nil {
+		if docTypeID <= 0 {
+			if orderRow.DocTypeTargetID != nil && *orderRow.DocTypeTargetID > 0 {
+				docTypeID = *orderRow.DocTypeTargetID
+			} else if orderRow.DocTypeID != nil && *orderRow.DocTypeID > 0 {
+				docTypeID = *orderRow.DocTypeID
+			}
+		}
+		if clientID <= 0 {
+			clientID = orderRow.ClientID
+		}
+		if orgID <= 0 {
+			orgID = orderRow.OrgID
+		}
+		if userID <= 0 {
+			userID = orderRow.CreatedBy
+		}
+	}
+
+	if docTypeID <= 0 {
+		log.Printf("[OrderAuthorizerSync] No doctype found for order %d, skipping authorizer sync", orderID)
+		return nil
+	}
+
+	// 2. Query matching authorizers from ADW_DocumentAuthorizer filtering ONLY by c_doctype_id
+	var authorizers []orderAuthorizerDef
+	err := s.db.DB.Raw(`
+		SELECT 
+			adw_documentauthorizer_id,
+			ad_client_id,
+			ad_org_id,
+			c_doctype_id,
+			sequence,
+			name,
+			ad_user_id
+		FROM adw_documentauthorizer
+		WHERE c_doctype_id = ?
+		  AND (isactive IS NULL OR isactive = 'Y')
+		ORDER BY sequence ASC, adw_documentauthorizer_id ASC
+	`, docTypeID).Scan(&authorizers).Error
+
+	if err != nil {
+		return fmt.Errorf("failed to query ADW_DocumentAuthorizer: %w", err)
+	}
+
+	if len(authorizers) == 0 {
+		log.Printf("[OrderAuthorizerSync] No authorizers configured in ADW_DocumentAuthorizer for doctype %d", docTypeID)
+		return nil
+	}
+
+	// 3. Check existing authorizer status records for this order
+	var existingAuthorizers []struct {
+		ID        int64   `gorm:"column:adw_orderauthorizerstatus_id"`
+		UserID    int64   `gorm:"column:ad_user_id"`
+		Sequence  float64 `gorm:"column:sequence"`
+		DocStatus string  `gorm:"column:docstatus"`
+	}
+	s.db.DB.Raw(`
+		SELECT adw_orderauthorizerstatus_id, ad_user_id, sequence, docstatus
+		FROM adw_orderauthorizerstatus 
+		WHERE c_order_id = ? AND (isactive IS NULL OR isactive = 'Y')
+		ORDER BY sequence ASC, adw_orderauthorizerstatus_id ASC
+	`, orderID).Scan(&existingAuthorizers)
+
+	if len(existingAuthorizers) > 0 {
+		hasApproved := false
+		for _, ea := range existingAuthorizers {
+			st := strings.ToUpper(strings.TrimSpace(ea.DocStatus))
+			if st == "AP" || st == "CO" {
+				hasApproved = true
+				break
+			}
+		}
+
+		if hasApproved {
+			log.Printf("[OrderAuthorizerSync] Order %d already has approved sign-offs, keeping existing authorizer status records", orderID)
+			return nil
+		}
+
+		if len(existingAuthorizers) == len(authorizers) {
+			identical := true
+			for i := range authorizers {
+				if existingAuthorizers[i].UserID != authorizers[i].UserID || existingAuthorizers[i].Sequence != authorizers[i].Sequence {
+					identical = false
+					break
+				}
+			}
+			if identical {
+				log.Printf("[OrderAuthorizerSync] Authorizers for order %d already match doctype %d, skipping duplicate", orderID, docTypeID)
+				return nil
+			}
+		}
+
+		// Realign authorizers: remove unapproved ones before inserting new
+		_ = s.db.DB.Exec("DELETE FROM adw_orderauthorizerstatus WHERE c_order_id = ? AND (docstatus IN ('IP', 'DR', '') OR docstatus IS NULL OR isapproved = 'N')", orderID)
+	}
+
+	// 4. Insert each authorizer into ADW_OrderAuthorizerStatus
+	creatorID := userID
+	if creatorID <= 0 {
+		creatorID = 100
+	}
+
+	for _, auth := range authorizers {
+		cID := clientID
+		if cID <= 0 {
+			cID = int(auth.ClientID)
+		}
+		oID := orgID
+		if oID <= 0 {
+			oID = int(auth.OrgID)
+		}
+
+		payload := map[string]interface{}{
+			"C_Order_ID": orderID,
+			"AD_Client_ID": cID,
+			"AD_Org_ID": oID,
+			"AD_User_ID": auth.UserID,
+			"Name": auth.Name,
+			"Sequence": auth.Sequence,
+			"DocStatus": "IP",
+			"IsApproved": false,
+			"IsActive": true,
+		}
+
+		apiSuccess := false
+		if token != "" {
+			if _, err := s.idempiereClient.PostModel(token, "ADW_OrderAuthorizerStatus", payload); err == nil {
+				apiSuccess = true
+				log.Printf("[OrderAuthorizerSync] Inserted authorizer '%s' via REST API for order %d", auth.Name, orderID)
+			} else {
+				log.Printf("[OrderAuthorizerSync] REST API PostModel failed for authorizer '%s': %v. Falling back to DB insert.", auth.Name, err)
+			}
+		}
+
+		if !apiSuccess {
+			insertSQL := `
+				INSERT INTO adw_orderauthorizerstatus (
+					adw_orderauthorizerstatus_id,
+					adw_orderauthorizerstatus_uu,
+					ad_client_id,
+					ad_org_id,
+					c_order_id,
+					ad_user_id,
+					sequence,
+					name,
+					docstatus,
+					isapproved,
+					isactive,
+					created,
+					createdby,
+					updated,
+					updatedby
+				) VALUES (
+					nextidfunc(1000089, 'N'),
+					gen_random_uuid(),
+					?, ?, ?, ?, ?, ?, 'IP', 'N', 'Y',
+					NOW(), ?, NOW(), ?
+				)
+			`
+			if insertErr := s.db.DB.Exec(insertSQL, cID, oID, orderID, auth.UserID, auth.Sequence, auth.Name, creatorID, creatorID).Error; insertErr != nil {
+				log.Printf("[OrderAuthorizerSync] Failed to insert authorizer '%s' into adw_orderauthorizerstatus: %v", auth.Name, insertErr)
+				return fmt.Errorf("failed to insert order authorizer status: %w", insertErr)
+			}
+			log.Printf("[OrderAuthorizerSync] Inserted authorizer '%s' (Seq: %v, User: %d) into adw_orderauthorizerstatus for order %d", auth.Name, auth.Sequence, auth.UserID, orderID)
+		}
+	}
+
+	return nil
 }

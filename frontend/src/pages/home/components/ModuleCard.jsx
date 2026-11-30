@@ -209,25 +209,25 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(menu); }}
-        className={`group relative overflow-hidden rounded-2xl border backdrop-blur-xl p-3.5 sm:p-4 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+        className={`group relative overflow-hidden rounded-2xl border backdrop-blur-xl p-2.5 sm:p-3 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
           isDark
-            ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:bg-slate-850 hover:shadow-lg`
-            : `bg-white/90 border-slate-200/90 ${theme.borderGlow} hover:bg-slate-50/90 hover:shadow-md`
+            ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:bg-slate-850 hover:shadow-md`
+            : `bg-white/90 border-slate-200/90 ${theme.borderGlow} hover:bg-slate-50/90 hover:shadow-sm`
         }`}
       >
-        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {/* Compact Icon */}
           <div
-            className={`w-11 h-11 flex-shrink-0 rounded-xl border flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
+            className={`w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 rounded-xl border flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
               isDark ? theme.darkBg : theme.lightBg
             }`}
           >
-            <IconComponent className="w-5 h-5" />
+            <IconComponent className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
           </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h4 className={`text-sm sm:text-base font-bold tracking-tight truncate ${
+              <h4 className={`text-xs sm:text-sm font-bold tracking-tight truncate ${
                 isDark ? 'text-white group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-indigo-600'
               } transition-colors`}>
                 {menu.name}
@@ -240,7 +240,7 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
               )}
             </div>
             {menu.description && (
-              <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`}>
+              <p className={`text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`}>
                 {menu.description}
               </p>
             )}
@@ -251,29 +251,29 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
         <div className="flex items-center gap-2 flex-shrink-0">
           {menu.sub_items_count > 0 && (
             <span
-              className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-mono font-semibold border ${
+              className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold border ${
                 isDark ? theme.badgeBgDark : theme.badgeBgLight
               }`}
             >
-              <Layers className="w-3 h-3 opacity-70" />
+              <Layers className="w-2.5 h-2.5 opacity-70" />
               {menu.sub_items_count} items
             </span>
           )}
           <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center border transition-all duration-200 group-hover:translate-x-0.5 ${
+            className={`w-7 h-7 rounded-lg flex items-center justify-center border transition-all duration-200 group-hover:translate-x-0.5 ${
               isDark
                 ? 'bg-slate-800/80 border-slate-700/60 text-slate-300 group-hover:bg-cyan-500/20 group-hover:text-cyan-300 group-hover:border-cyan-500/40'
                 : 'bg-slate-100 border-slate-200 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600 group-hover:border-indigo-200'
             }`}
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-3.5 h-3.5" />
           </div>
         </div>
       </motion.div>
     );
   }
 
-  // Render Modern App Launcher Grid Mode (Bento Style with Motion Physics)
+  // Render Modern App Launcher Grid Mode (Bento Style with Compact Height)
   return (
     <motion.div
       layout
@@ -281,37 +281,37 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
       transition={{ duration: 0.28, ease: 'easeOut' }}
-      whileHover={{ y: -6, transition: { duration: 0.2, ease: 'easeOut' } }}
+      whileHover={{ y: -4, transition: { duration: 0.2, ease: 'easeOut' } }}
       whileTap={{ scale: 0.975 }}
       onClick={() => onOpen(menu)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(menu); }}
-      className={`group relative overflow-hidden rounded-3xl border backdrop-blur-xl p-5 sm:p-6 transition-colors cursor-pointer flex flex-col justify-between ${
+      className={`group relative overflow-hidden rounded-2xl border backdrop-blur-xl p-3.5 sm:p-4 transition-colors cursor-pointer flex flex-col justify-between ${
         isDark
-          ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:shadow-[0_16px_36px_rgba(8,11,20,0.85)]`
-          : `bg-white/90 border-slate-200/90 ${theme.borderGlow} hover:shadow-xl hover:shadow-slate-200/60`
+          ? `bg-slate-900/80 border-slate-800/80 ${theme.borderGlow} hover:shadow-[0_12px_28px_rgba(8,11,20,0.85)]`
+          : `bg-white/90 border-slate-200/90 ${theme.borderGlow} hover:shadow-lg hover:shadow-slate-200/60`
       }`}
     >
       {/* Dynamic Ambient Background Glow */}
       <div
-        className={`absolute -right-6 -top-6 w-36 h-36 rounded-full bg-gradient-to-br ${theme.gradient} opacity-0 group-hover:opacity-20 blur-2xl transition-all duration-500 pointer-events-none group-hover:scale-125`}
+        className={`absolute -right-6 -top-6 w-28 h-28 rounded-full bg-gradient-to-br ${theme.gradient} opacity-0 group-hover:opacity-20 blur-xl transition-all duration-500 pointer-events-none group-hover:scale-125`}
       />
 
       {/* Top Section: Icon & Badges */}
       <div>
-        <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex items-start justify-between gap-2.5 mb-2.5 sm:mb-3">
           {/* Glass Icon Squircle */}
           <div
-            className={`relative flex h-13 w-13 sm:h-14 sm:w-14 flex-shrink-0 items-center justify-center rounded-2xl border transition-all duration-300 group-hover:scale-105 shadow-sm ${
+            className={`relative flex h-10 w-10 sm:h-11 sm:w-11 flex-shrink-0 items-center justify-center rounded-xl border transition-all duration-300 group-hover:scale-105 shadow-xs ${
               isDark ? theme.darkBg : theme.lightBg
             }`}
           >
-            <IconComponent className="w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-300 group-hover:rotate-3" />
+            <IconComponent className="w-5 h-5 sm:w-5.5 sm:h-5.5 transition-transform duration-300 group-hover:rotate-3" />
             {theme.pulseBadge && (
-              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500 border-2 border-slate-900" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 border-2 border-slate-900" />
               </span>
             )}
           </div>
@@ -319,27 +319,27 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
           {/* Sub-items Counter Badge */}
           {menu.sub_items_count > 0 && (
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold border transition-transform duration-200 group-hover:scale-105 ${
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold border transition-transform duration-200 group-hover:scale-105 ${
                 isDark ? theme.badgeBgDark : theme.badgeBgLight
               }`}
             >
-              <Layers className="w-3 h-3 opacity-70" />
+              <Layers className="w-2.5 h-2.5 opacity-70" />
               <span>{menu.sub_items_count} submenus</span>
             </span>
           )}
         </div>
 
         {/* Title & Description */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <h4
-            className={`text-base sm:text-lg font-bold tracking-tight line-clamp-1 transition-colors ${
+            className={`text-sm sm:text-base font-bold tracking-tight line-clamp-1 transition-colors ${
               isDark ? 'text-white group-hover:text-cyan-400' : 'text-slate-900 group-hover:text-indigo-600'
             }`}
           >
             {menu.name}
           </h4>
           <p
-            className={`text-xs leading-relaxed line-clamp-2 ${
+            className={`text-[11px] sm:text-xs leading-snug line-clamp-2 ${
               isDark ? 'text-slate-400' : 'text-slate-500'
             }`}
           >
@@ -350,23 +350,23 @@ export default function ModuleCard({ menu, isDark, onOpen, viewMode = 'grid' }) 
 
       {/* Bottom Footer: Direct Launch Bar */}
       <div
-        className={`mt-5 pt-3.5 border-t flex items-center justify-between text-xs font-mono font-semibold transition-colors ${
+        className={`mt-3.5 pt-2.5 border-t flex items-center justify-between text-xs font-mono font-semibold transition-colors ${
           isDark
             ? 'border-slate-800/80 text-slate-400 group-hover:text-cyan-400'
             : 'border-slate-100 text-slate-500 group-hover:text-indigo-600'
         }`}
       >
-        <span className="text-[11px] uppercase tracking-wider opacity-80 group-hover:opacity-100">
+        <span className="text-[10px] sm:text-[11px] uppercase tracking-wider opacity-80 group-hover:opacity-100">
           Open Module
         </span>
         <div
-          className={`flex items-center justify-center w-6 h-6 rounded-lg transition-transform duration-300 group-hover:translate-x-1 ${
+          className={`flex items-center justify-center w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-md transition-transform duration-300 group-hover:translate-x-1 ${
             isDark
               ? 'bg-slate-800/80 text-cyan-400'
               : 'bg-indigo-50 text-indigo-600'
           }`}
         >
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3 h-3" />
         </div>
       </div>
     </motion.div>

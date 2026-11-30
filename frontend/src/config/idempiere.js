@@ -103,6 +103,7 @@ export const idempiereConfig = {
       baseType: 'POO',
     },
     defaults: {
+      docTypeId: Number(import.meta.env.VITE_IDEMPIERE_DOC_TYPE_PO_ID || 1000016),
       isSoTrx: 'N',
       deliveryViaRule: 'P',
       priorityRule: '5', // 5 = Medium

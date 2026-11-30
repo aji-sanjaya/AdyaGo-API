@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import {
   Eye,
   Printer,
@@ -213,7 +214,9 @@ export default function OrderTable({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2 justify-end">
-            <button
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={onOpenFilterModal}
               className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl sm:rounded-2xl border text-xs font-mono font-semibold transition cursor-pointer whitespace-nowrap ${
@@ -233,10 +236,12 @@ export default function OrderTable({
                   {activeFilterCount}
                 </span>
               )}
-            </button>
+            </motion.button>
 
             {activeFilterCount > 0 && onResetFilters && (
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={onResetFilters}
                 title="Reset active filters"
@@ -248,17 +253,19 @@ export default function OrderTable({
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Reset</span>
-              </button>
+              </motion.button>
             )}
 
-            <button
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={onOpenCreate}
               className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white text-xs font-mono font-bold shadow-md shadow-indigo-500/20 transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4 flex-shrink-0" />
               <span>New Order</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>
@@ -444,9 +451,12 @@ export default function OrderTable({
                 </td>
               </tr>
             ) : (
-              orders.map((po) => (
-                <tr
+              orders.map((po, idx) => (
+                <motion.tr
                   key={po.c_order_id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, delay: 0.03 + idx * 0.02 }}
                   className={`transition-colors ${
                     isDark ? 'hover:bg-slate-800/40' : 'hover:bg-[rgb(238_242_255_/_0.7)]'
                   }`}
@@ -541,7 +551,7 @@ export default function OrderTable({
                   <td className="px-4 py-2 text-center whitespace-nowrap">
                     {getStatusBadge(po.docstatus, po.status_label)}
                   </td>
-                </tr>
+                </motion.tr>
               ))
             )}
           </tbody>
