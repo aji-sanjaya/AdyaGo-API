@@ -195,29 +195,125 @@ export const generateOrderPdf = async (order = {}, lines = [], options = {}) => 
   const preparedQrText = `Prepared by ${preparedBy} on ${rawCreatedAt}`;
   const preparedQr = await generateQRCodeDataUrl(preparedQrText);
 
-  const checkedBy = order?.checkedby_name || options?.checkedBy || null;
-  let checkedDate = 'Pending';
-  let checkedQr = null;
-  if (checkedBy) {
-    if (order?.checked_date) {
-      checkedDate = formatDateTimeDMY(order.checked_date);
-      checkedQr = await generateQRCodeDataUrl(`Checked by ${checkedBy} on ${order.checked_date}`);
-    } else if (order?.checked_isapproved === 'RE') {
-      checkedDate = 'Rejected';
-    }
+  // Dynamic workflow authorizers (Process_Order) with fallback to pending roles
+  const rawAuthorizers = options?.authorizers || order?.authorizers || [];
+  let sortedAuthorizers = Array.isArray(rawAuthorizers) ? [...rawAuthorizers] : [];
+  sortedAuthorizers.sort((a, b) => {
+    const seqA = Number(a.sequence ?? a.seq ?? 0);
+    const seqB = Number(b.sequence ?? b.seq ?? 0);
+    return seqA - seqB;
+  });
+
+  if (sortedAuthorizers.length === 0) {
+    const checkedApproved = (order?.checked_isapproved || '').toUpperCase() === 'AP';
+    const approvedApproved = (order?.approved_isapproved || '').toUpperCase() === 'AP';
+    sortedAuthorizers = [
+      {
+        name: 'Checked By',
+        node_description: 'Checked By',
+        responsible_role: 'Purchase Sec Head',
+        user_name: checkedApproved ? (order?.checkedby_name || 'Purchase Sec Head') : 'Purchase Sec Head',
+        user_description: 'Purchase Sec Head',
+        doc_status: order?.checked_isapproved || 'IP',
+        approval_decision: checkedApproved ? 'Approve' : 'Pending',
+        updated: order?.checked_date || null,
+        sequence: 10,
+      },
+      {
+        name: 'Approved By',
+        node_description: 'Approved By',
+        responsible_role: 'Director Administration',
+        user_name: approvedApproved ? (order?.approvedby_name || 'Director Administration') : 'Director Administration',
+        user_description: 'Director Administration',
+        doc_status: order?.approved_isapproved || 'IP',
+        approval_decision: approvedApproved ? 'Approve' : 'Pending',
+        updated: order?.approved_date || null,
+        sequence: 20,
+      },
+    ];
   }
 
-  const approvedBy = order?.approvedby_name || options?.approvedBy || null;
-  let approvedDate = 'Pending';
-  let approvedQr = null;
-  if (approvedBy) {
-    if (order?.approved_date) {
-      approvedDate = formatDateTimeDMY(order.approved_date);
-      approvedQr = await generateQRCodeDataUrl(`Approved by ${approvedBy} on ${order.approved_date}`);
-    } else if (order?.approved_isapproved === 'RE') {
-      approvedDate = 'Rejected';
+  const sigList = [
+    {
+      title: 'Prepared By',
+      signerName: preparedBy,
+      dateText: preparedDate,
+      qrUrl: preparedQr,
+      status: 'AP',
+      isSupplier: false,
+    },
+  ];
+
+  for (let idx = 0; idx < sortedAuthorizers.length; idx++) {
+    const auth = sortedAuthorizers[idx];
+    let title = (auth.name || auth.node_description || '').trim();
+    if (!title) {
+      title = idx === 0 ? 'Checked By' : 'Approved By';
     }
+
+    const statusCode = (auth.doc_status || auth.isapproved || auth.approval_status || '').toUpperCase();
+    const decision = (auth.approval_decision || auth.approved_decision || auth.decision || '').toLowerCase();
+    const isApproved = statusCode === 'AP' || statusCode === 'CO' || decision === 'approve' || decision === 'approved';
+    const isRejected = statusCode === 'RE' || decision === 'reject' || decision === 'rejected';
+
+    const responsibleRole = auth.responsible_role || auth.user_description || '';
+    const actualApprover =
+      auth.actual_approver && auth.actual_approver.toLowerCase() !== 'not assigned'
+        ? auth.actual_approver
+        : '';
+
+    let signerName = '';
+    if (isApproved) {
+      signerName = auth.action_by || auth.user_name || actualApprover || responsibleRole || 'Authorized User';
+    } else {
+      signerName = responsibleRole;
+      if (
+        !signerName ||
+        signerName === 'Checked User' ||
+        signerName === 'Approved User' ||
+        signerName === 'Authorized User'
+      ) {
+        signerName =
+          auth.user_name &&
+          auth.user_name !== 'Checked User' &&
+          auth.user_name !== 'Approved User'
+            ? auth.user_name
+            : (idx === 0 ? 'Purchase Sec Head' : 'Director Administration');
+      }
+    }
+
+    const updateDate = auth.updated || auth.updated_at;
+    let qrUrl = null;
+    let dateText = '';
+    if (isApproved && updateDate) {
+      dateText = formatDateTimeDMY(updateDate);
+      const cleanTitle = title.replace(/\s+by$/i, '');
+      const qrText = `${cleanTitle} by ${signerName} on ${updateDate}`;
+      qrUrl = await generateQRCodeDataUrl(qrText);
+    } else if (isApproved) {
+      dateText = 'Approved';
+    } else if (isRejected) {
+      dateText = updateDate ? formatDateTimeDMY(updateDate) : '';
+    }
+
+    sigList.push({
+      title,
+      signerName,
+      dateText,
+      qrUrl,
+      status: isApproved ? 'AP' : (isRejected ? 'RE' : 'IP'),
+      isSupplier: false,
+    });
   }
+
+  sigList.push({
+    title: '',
+    signerName: 'Supplier',
+    dateText: '',
+    qrUrl: null,
+    status: 'SUPPLIER',
+    isSupplier: true,
+  });
 
   // -------------------------------------------------------------
   // HEADER GEOMETRY & PRE-CALCULATIONS (USED ON EVERY PAGE)
@@ -572,69 +668,79 @@ export const generateOrderPdf = async (order = {}, lines = [], options = {}) => 
   currentY += 4;
 
   // -------------------------------------------------------------
-  // SIGNATURE SECTION (.signature-table: 4 EQUAL COLUMNS)
+  // SIGNATURE SECTION (.signature-table: DYNAMIC WORKFLOW COLUMNS)
   // -------------------------------------------------------------
   if (currentY > pageHeight - 45) {
     doc.addPage();
     currentY = headerBottomY;
   }
 
-  const sigColWidth = contentWidth / 4; // 46.5mm
+  const numCols = Math.max(sigList.length, 1);
+  const sigColWidth = contentWidth / numCols;
   const sigBoxY = currentY;
+  const lineHalfWidth = Math.min(17, (sigColWidth - 6) / 2);
 
-  // Helper to render signature column
-  const renderSigColumn = (idx, title, qrDataUrl, signerName, dateText, isSupplier = false) => {
+  sigList.forEach((col, idx) => {
     const colX = marginLeft + idx * sigColWidth;
     const centerX = colX + sigColWidth / 2;
 
-    // Title
+    // 1. Column Title
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(0, 0, 0);
-    if (title) {
-      doc.text(title, centerX, sigBoxY + 3, { align: 'center' });
+    if (col.title) {
+      doc.text(col.title, centerX, sigBoxY + 3, { align: 'center' });
     }
 
-    // QR Code or Empty gap
+    // 2. QR Code, Status Text (PENDING / REJECTED), or Blank for Supplier
     const qrSize = 16;
     const qrY = sigBoxY + 5;
-    if (qrDataUrl) {
+    if (col.qrUrl) {
       try {
-        doc.addImage(qrDataUrl, 'PNG', centerX - qrSize / 2, qrY, qrSize, qrSize);
+        doc.addImage(col.qrUrl, 'PNG', centerX - qrSize / 2, qrY, qrSize, qrSize);
       } catch (err) {
         console.warn('Failed to embed signature QR:', err);
       }
+    } else if (col.status === 'RE') {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(220, 38, 38);
+      doc.text('REJECTED', centerX, qrY + qrSize / 2 + 1, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
+    } else if (!col.isSupplier) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(110, 110, 110);
+      doc.text('PENDING', centerX, qrY + qrSize / 2 + 1, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
     }
 
-    // Underline line
+    // 3. Signature Underline
     const lineY = qrY + qrSize + 2;
     doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(0.3);
-    doc.line(centerX - 17, lineY, centerX + 17, lineY);
+    doc.line(centerX - lineHalfWidth, lineY, centerX + lineHalfWidth, lineY);
 
-    // Signer Name
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(0, 0, 0);
-    if (signerName && !isSupplier) {
-      doc.text(signerName, centerX, lineY + 3.8, { align: 'center' });
-    } else if (isSupplier) {
-      doc.text('Supplier', centerX, lineY + 3.8, { align: 'center' });
+    // 4. Signer Name (step down font size if long role exceeds column width)
+    const displayName = col.isSupplier ? 'Supplier' : col.signerName;
+    if (displayName) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      if (doc.getTextWidth(displayName) > sigColWidth - 3) {
+        doc.setFontSize(7);
+      }
+      doc.setTextColor(0, 0, 0);
+      doc.text(displayName, centerX, lineY + 3.8, { align: 'center' });
     }
 
-    // Date / Status
-    if (dateText && !isSupplier) {
+    // 5. Date / Status below name
+    if (col.dateText && !col.isSupplier) {
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(7);
       doc.setTextColor(0, 0, 0);
-      doc.text(`(${dateText})`, centerX, lineY + 7.2, { align: 'center' });
+      doc.text(`(${col.dateText})`, centerX, lineY + 7.2, { align: 'center' });
     }
-  };
-
-  renderSigColumn(0, 'Prepared By', preparedQr, preparedBy, preparedDate);
-  renderSigColumn(1, 'Checked By', checkedQr, checkedBy || '..................', checkedDate);
-  renderSigColumn(2, 'Approved By', approvedQr, approvedBy || '..................', approvedDate);
-  renderSigColumn(3, '', null, '', '', true);
+  });
 
   // -------------------------------------------------------------
   // DRAW HEADER & FOOTER ON EVERY PAGE

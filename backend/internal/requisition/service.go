@@ -1514,20 +1514,35 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 
 	workflowSQL := `
 		WITH RECURSIVE doc_workflow AS (
-			-- 1. Cari workflow instance berdasarkan dokumen
+			-- 1. Anchor on the requisition document and attach latest Process_Requisition instance (if any)
 			SELECT
 				p.AD_WF_Process_ID,
-				p.AD_Workflow_ID,
+				COALESCE(p.AD_Workflow_ID, w_default.AD_Workflow_ID) AS AD_Workflow_ID,
 				p.AD_Table_ID,
-				p.Record_ID,
+				r.M_Requisition_ID AS Record_ID,
+				r.C_CostCenter_ID,
 				p.WFState AS Process_WFState,
 				p.Created
-			FROM adempiere.AD_WF_Process p
-			JOIN adempiere.AD_Workflow w
-				ON w.AD_Workflow_ID = p.AD_Workflow_ID
-			WHERE w.Name = 'Process_Requisition'
-			  AND p.Record_ID = ?
-			ORDER BY p.Created DESC
+			FROM adempiere.M_Requisition r
+			JOIN adempiere.AD_Workflow w_default
+				ON w_default.Name = 'Process_Requisition'
+			   AND w_default.IsActive = 'Y'
+			LEFT JOIN LATERAL (
+				SELECT
+					p1.AD_WF_Process_ID,
+					p1.AD_Workflow_ID,
+					p1.AD_Table_ID,
+					p1.WFState,
+					p1.Created
+				FROM adempiere.AD_WF_Process p1
+				JOIN adempiere.AD_Workflow w1
+					ON w1.AD_Workflow_ID = p1.AD_Workflow_ID
+				WHERE w1.Name = 'Process_Requisition'
+				  AND p1.Record_ID = r.M_Requisition_ID
+				ORDER BY p1.Created DESC
+				LIMIT 1
+			) p ON TRUE
+			WHERE r.M_Requisition_ID = ?
 			LIMIT 1
 		),
 
@@ -1539,27 +1554,51 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 				1 AS Approval_Level,
 				ARRAY[w.AD_WF_Node_ID]::numeric[] AS Node_Path,
 				NULL::numeric AS Previous_Node_ID,
-				NULL::numeric AS Transition_SeqNo
+				NULL::numeric AS Transition_SeqNo,
+				dw.C_CostCenter_ID
 			FROM doc_workflow dw
 			JOIN adempiere.AD_Workflow w
 				ON w.AD_Workflow_ID = dw.AD_Workflow_ID
 
 			UNION ALL
 
-			-- 3. Telusuri seluruh Next Node
+			-- 3. Traverse Next Nodes matching the requisition C_CostCenter_ID
 			SELECT
 				r.AD_Workflow_ID,
 				nn.AD_WF_Next_ID,
 				r.Approval_Level + 1,
 				r.Node_Path || nn.AD_WF_Next_ID,
 				nn.AD_WF_Node_ID,
-				nn.SeqNo
+				nn.SeqNo,
+				r.C_CostCenter_ID
 			FROM workflow_route r
 			JOIN adempiere.AD_WF_NodeNext nn
 				ON nn.AD_WF_Node_ID = r.Node_ID
 			   AND nn.IsActive = 'Y'
 			WHERE nn.AD_WF_Next_ID IS NOT NULL
 			  AND NOT (nn.AD_WF_Next_ID = ANY(r.Node_Path))
+			  AND (
+				NOT EXISTS (
+					SELECT 1
+					FROM adempiere.AD_WF_NextCondition nc
+					WHERE nc.AD_WF_NodeNext_ID = nn.AD_WF_NodeNext_ID
+					  AND nc.IsActive = 'Y'
+				)
+				OR EXISTS (
+					SELECT 1
+					FROM adempiere.AD_WF_NextCondition nc
+					JOIN adempiere.AD_Column col
+						ON col.AD_Column_ID = nc.AD_Column_ID
+					WHERE nc.AD_WF_NodeNext_ID = nn.AD_WF_NodeNext_ID
+					  AND nc.IsActive = 'Y'
+					  AND col.ColumnName = 'C_CostCenter_ID'
+					  AND nc.Value = CAST(r.C_CostCenter_ID AS TEXT)
+				)
+				OR (
+					r.C_CostCenter_ID IS NOT NULL
+					AND nn.SeqNo = r.C_CostCenter_ID
+				)
+			  )
 		),
 
 		-- 4. Hilangkan duplicate node dari recursive route
@@ -1830,12 +1869,7 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 			  AND e.AD_WF_Node_ID = a.AD_WF_Node_ID
 		) audit ON TRUE
 
-		WHERE (
-			wd.Transition_SeqNo = (SELECT c_costcenter_id FROM adempiere.m_requisition WHERE m_requisition_id = dw.Record_ID)
-			OR wd.Transition_SeqNo = 1000005
-			OR a.AD_WF_Activity_ID IS NOT NULL
-		)
-		AND wd.Node_Action = 'C'
+		WHERE wd.Node_Action = 'C'
 
 		ORDER BY
 			wd.Approval_Level,
@@ -1867,69 +1901,6 @@ func (s *Service) GetRequisitionAuthorizers(requisitionID int) ([]RequisitionAut
 	if err := s.db.DB.Raw(workflowSQL, requisitionID).Scan(&rows).Error; err != nil {
 		log.Printf("[WorkflowAuthorizer] Error querying workflow authorizers for req %d: %v", requisitionID, err)
 		return nil, fmt.Errorf("failed to fetch workflow authorizers: %w", err)
-	}
-
-	// Fallback to workflow route template if no process instance exists yet (e.g. Draft status)
-	if len(rows) == 0 && requisitionID > 0 {
-		templateSQL := `
-			WITH RECURSIVE wf_route AS (
-				SELECT
-					w.AD_Workflow_ID,
-					w.AD_WF_Node_ID AS Node_ID,
-					1 AS Approval_Level,
-					ARRAY[w.AD_WF_Node_ID]::numeric[] AS Node_Path,
-					NULL::numeric AS Transition_SeqNo
-				FROM adempiere.AD_Workflow w
-				WHERE w.Name = 'Process_Requisition'
-
-				UNION ALL
-
-				SELECT
-					r.AD_Workflow_ID,
-					nn.AD_WF_Next_ID,
-					r.Approval_Level + 1,
-					r.Node_Path || nn.AD_WF_Next_ID,
-					nn.SeqNo
-				FROM wf_route r
-				JOIN adempiere.AD_WF_NodeNext nn ON nn.AD_WF_Node_ID = r.Node_ID AND nn.IsActive = 'Y'
-				WHERE nn.AD_WF_Next_ID IS NOT NULL AND NOT (nn.AD_WF_Next_ID = ANY(r.Node_Path))
-			),
-			wf_unique AS (
-				SELECT DISTINCT ON (r.AD_Workflow_ID, r.Node_ID) r.*
-				FROM wf_route r
-				ORDER BY r.AD_Workflow_ID, r.Node_ID, r.Approval_Level, r.Transition_SeqNo NULLS FIRST
-			)
-			SELECT
-				NULL::bigint AS workflow_process_id,
-				? AS document_id,
-				u.Approval_Level AS approval_level,
-				u.Transition_SeqNo AS transition_seqno,
-				n.Name AS approval_step,
-				n.Description AS node_description,
-				n.Value AS node_value,
-				COALESCE(ro.Name, '') AS responsible_role,
-				'' AS responsible_organization,
-				'' AS applicable_users,
-				NULL::bigint AS ad_wf_activity_id,
-				'Not Assigned' AS actual_approver,
-				'Not Started' AS approval_status,
-				'Pending' AS approval_decision,
-				NULL::timestamp AS approval_date,
-				'' AS action_by,
-				'' AS result_info,
-				'' AS audit_info
-			FROM wf_unique u
-			JOIN adempiere.AD_WF_Node n ON n.AD_WF_Node_ID = u.Node_ID
-			LEFT JOIN adempiere.AD_WF_Responsible wr ON wr.AD_WF_Responsible_ID = COALESCE(NULLIF(n.AD_WF_Responsible_ID, 0))
-			LEFT JOIN adempiere.AD_Role ro ON ro.AD_Role_ID = wr.AD_Role_ID
-			WHERE (
-				u.Transition_SeqNo = (SELECT c_costcenter_id FROM adempiere.m_requisition WHERE m_requisition_id = ?)
-				OR u.Transition_SeqNo = 1000005
-			)
-			AND n.Action = 'C'
-			ORDER BY u.Approval_Level, u.Transition_SeqNo NULLS FIRST;
-		`
-		_ = s.db.DB.Raw(templateSQL, requisitionID, requisitionID).Scan(&rows)
 	}
 
 	var list []RequisitionAuthorizerStatus

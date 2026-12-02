@@ -38,26 +38,15 @@ Requisition approval and signatures are now handled natively via standard iDempi
 - The Approval Tab on `/create-pr` has been removed.
 - PDF preview signature columns are dynamically populated using the recursive iDempiere workflow query (`GetRequisitionAuthorizers` in `backend/internal/requisition/service.go`). Label titles are derived from `node_description` (fallback: Column 2 = `Checked By`, Column 3 = `Approved By`).
 
-#### C. Order Approval Transaction (`ADW_OrderAuthorizerStatus`)
-Custom transaction table tracking approval sign-offs for Purchase Orders (`c_order`).
-- **Key Columns**:
-  - `adw_orderauthorizerstatus_id` (PK via `nextidfunc(1000089, 'N')`)
-  - `adw_orderauthorizerstatus_uu` (UUID)
-  - `c_order_id` (FK to `c_order`)
-  - `ad_client_id` & `ad_org_id`
-  - `ad_user_id` (FK to `ad_user` - approver)
-  - `sequence` (numeric)
-  - `name` (Function name e.g. `Checked By`, `Approved By`)
-  - `docstatus` (`'IP'` = In Progress, `'AP'` = Approved, `'RE'` = Rejected)
-  - `isapproved` (`'N'` or `'Y'`)
-  - `isactive` (`'Y'`)
-  - `created` & `createdby` / `updated` & `updatedby`
-- **Matching Rule**:
-  - Filtered from `ADW_DocumentAuthorizer` **only** by `c_doctype_id` (matching `c_order.c_doctypetarget_id` or `c_doctype_id`), without requiring `c_costcenter_id`.
+#### C. Order Approval Workflow (Standard iDempiere Workflow)
+- Custom tables `ADW_DocumentAuthorizer` and `ADW_OrderAuthorizerStatus` are **DISCONTINUED / DEPRECATED** for Purchase Orders as well.
+- The Approval Tab on `/create-po` and backend references to `ADW_DocumentAuthorizer` / `ADW_OrderAuthorizerStatus` have been removed.
+- PO PDF preview signature columns are dynamically populated via standard iDempiere workflow (`Process_Order` via `GetOrderAuthorizers` in `backend/internal/order/service.go`), deriving titles from `node_description` (fallback: Column 2 = `Checked By`, Column 3 = `Approved By`), showing the actual approver + QR code when approved and `responsible_role` + `PENDING` when pending/empty, followed by the `Supplier` signature column.
+- PO Header fields `adw_ad_user_checked_id` and `adw_ad_user_approved_id` on `/create-po` continue to read directly from `c_order`.
 
 ### 2. Synchronization & Population Logic
 - Purchase Requisition approvals are driven directly by standard iDempiere workflow execution (`Process_Requisition`). No syncing to custom tables is required.
-- Purchase Order approvals continue to use `ADW_OrderAuthorizerStatus`.
+- Purchase Order approval tab and custom authorizer table syncing have been removed.
 
 ### 3. Print Preview & PDF Generation Specifications
 - **Generator**: `frontend/src/utils/requisitionPdfGenerator.js`

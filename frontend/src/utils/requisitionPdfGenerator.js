@@ -220,7 +220,7 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
     const costCenterName = requisition.cost_center_name || requisition.cost_center_value || '';
     const isProduction = /prod|eng|mtn|qc/i.test(costCenterName);
     const directorRole = isProduction ? 'Director Production' : 'Director Administration';
-    const checkerRole = requisition.responsible_role || (costCenterName ? `${costCenterName} Sec Head` : 'ICT Sec Head');
+    const checkerRole = requisition.responsible_role || (costCenterName ? `${costCenterName} Sec Head` : 'Section Head');
 
     sortedAuthorizers = [
       {
@@ -290,7 +290,7 @@ export const generateRequisitionPdf = async (requisition = {}, lines = [], optio
       if (!signerName || signerName === 'Checked User' || signerName === 'Approved User' || signerName === 'Authorized User') {
         signerName = auth.user_name && auth.user_name !== 'Checked User' && auth.user_name !== 'Approved User'
           ? auth.user_name
-          : (idx === 0 ? 'ICT Sec Head' : 'Director Administration');
+          : (idx === 0 ? (requisition.cost_center_value ? `${requisition.cost_center_value} Sec Head` : 'Section Head') : 'Director Administration');
       }
     }
 

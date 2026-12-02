@@ -737,25 +737,25 @@ func (h *Handler) GetLinkedReceipts(c *gin.Context) {
 func (h *Handler) GetAuthorizers(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order ID"})
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"error":   "Invalid order ID",
+		})
 		return
-	}
-
-	forceSync := c.Query("sync") == "true" || c.Query("refresh") == "true"
-	if forceSync {
-		token := extractToken(c)
-		if err := h.service.SyncOrderAuthorizers(token, id); err != nil {
-			log.Printf("[OrderHandler] Warning: SyncOrderAuthorizers failed for order %d: %v", id, err)
-		}
 	}
 
 	authorizers, err := h.service.GetOrderAuthorizers(id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"error":   err.Error(),
+		})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data": authorizers,
+		"success": true,
+		"data":    authorizers,
+		"total":   len(authorizers),
 	})
 }

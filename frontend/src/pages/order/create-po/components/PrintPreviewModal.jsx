@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Loader2, FileText, AlertCircle } from 'lucide-react';
 import { generateOrderPdf } from '../../../../utils/orderPdfGenerator';
+import { orderApi } from '../../../../api/order';
 import PdfJsViewer from '../../../../components/common/PdfJsViewer';
 
 export default function PrintPreviewModal({
@@ -9,6 +10,7 @@ export default function PrintPreviewModal({
   onClose,
   order,
   lines = [],
+  authorizers = null,
   options = {},
   isDark = true,
 }) {
@@ -21,21 +23,58 @@ export default function PrintPreviewModal({
   const docNo = order?.documentno || options?.documentno || 'Draft';
 
   useEffect(() => {
+    let cancelled = false;
     let currentBlobUrl = null;
 
     if (isOpen) {
       setLoading(true);
       setError(null);
 
-      generateOrderPdf(order, lines, options)
-        .then(({ doc, blob, blobUrl }) => {
+      const targetOrderId = order?.c_order_id || order?.id;
+
+      const fetchAuthorizers = async () => {
+        if (authorizers && Array.isArray(authorizers) && authorizers.length > 0) {
+          return authorizers;
+        }
+        if (options?.authorizers && Array.isArray(options.authorizers) && options.authorizers.length > 0) {
+          return options.authorizers;
+        }
+        if (targetOrderId) {
+          try {
+            const res = await orderApi.getAuthorizers(targetOrderId);
+            if (res && res.data) {
+              return res.data;
+            }
+          } catch (e) {
+            console.warn('Failed to load order authorizers for print preview:', e);
+          }
+        }
+        return [];
+      };
+
+      fetchAuthorizers()
+        .then((authList) => {
+          if (cancelled) return null;
+          return generateOrderPdf(order, lines, {
+            ...options,
+            authorizers: authList,
+          });
+        })
+        .then((result) => {
+          if (!result) return;
+          const { doc, blob, blobUrl } = result;
           const url = blobUrl || (blob ? URL.createObjectURL(blob) : null);
+          if (cancelled) {
+            if (url) URL.revokeObjectURL(url);
+            return;
+          }
           currentBlobUrl = url;
           setPdfDoc(doc);
           setPdfUrl(url);
           setLoading(false);
         })
         .catch((err) => {
+          if (cancelled) return;
           console.error('Error generating PO PDF:', err);
           setError('Failed to generate PDF document preview: ' + (err?.message || 'Unknown error'));
           setLoading(false);
@@ -43,11 +82,12 @@ export default function PrintPreviewModal({
     }
 
     return () => {
+      cancelled = true;
       if (currentBlobUrl) {
         URL.revokeObjectURL(currentBlobUrl);
       }
     };
-  }, [isOpen, order, lines, options]);
+  }, [isOpen, order, lines, authorizers, options]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {

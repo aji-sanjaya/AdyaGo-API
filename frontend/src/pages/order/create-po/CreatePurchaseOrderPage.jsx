@@ -40,7 +40,6 @@ import {
   Building2,
   Calendar,
   Image,
-  ShieldCheck,
 } from 'lucide-react';
 import { idempiereConfig } from '../../../config/idempiere';
 import { useAuth } from '../../../context/AuthContext';
@@ -54,7 +53,6 @@ import { decryptDocumentId, encryptDocumentId } from '../../../utils/crypto';
 import ReauthModal from '../../../components/common/ReauthModal';
 import ConfirmDeleteModal from '../../../components/common/ConfirmDeleteModal';
 import OrderLineForm from './components/OrderLineForm';
-import OrderApprovalTab from './components/OrderApprovalTab';
 import LinkedRequisitionsTab from './components/LinkedRequisitionsTab';
 import LinkedReceiptsTab from './components/LinkedReceiptsTab';
 import OrderChatTab from './components/OrderChatTab';
@@ -226,7 +224,6 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   const [requisitionCount, setRequisitionCount] = useState(0);
   const [receiptCount, setReceiptCount] = useState(0);
   const [lineCount, setLineCount] = useState(0);
-  const [approvalCount, setApprovalCount] = useState(0);
 
   const totalLineCount = linesLoaded ? docLines.length : (lineCount || docHeader?.line_count || 0);
   const totalAttachmentCount = attachments.length > 0 ? attachments.length : attachmentCount;
@@ -449,7 +446,6 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           setChangeLogCount(counts.change_logs || 0);
           setRequisitionCount(counts.requisitions || 0);
           setReceiptCount(counts.receipts || 0);
-          setApprovalCount(counts.approvals || 0);
           if (counts.lines !== undefined) {
             setLineCount(counts.lines);
           }
@@ -655,15 +651,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         await orderApi.updateOrder(targetId, payload, session?.token);
         setSuccessMessage('Purchase Order header updated successfully.');
         setTimeout(() => setSuccessMessage(null), 4000);
-        const [detailRes, countsRes] = await Promise.all([
-          orderApi.getOrder(targetId),
-          orderApi.getOrderCounts(targetId).catch(() => ({ data: null })),
-        ]);
+        const detailRes = await orderApi.getOrder(targetId);
         if (detailRes && detailRes.data) {
           applyRecordData(detailRes.data.header || detailRes.data, null, true);
-        }
-        if (countsRes && countsRes.data) {
-          setApprovalCount(countsRes.data.approvals || 0);
         }
       }
     } catch (err) {
@@ -1475,28 +1465,6 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                   {!isNew && totalLineCount > 0 && (
                     <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
                       {totalLineCount}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => !isNew && handleTabChange('approval')}
-                  disabled={isNew}
-                  title="Approval Status"
-                  className={`whitespace-nowrap py-3.5 px-1 border-b-2 text-xs font-mono font-semibold flex items-center gap-1.5 sm:gap-2 transition-colors ${
-                    isNew
-                      ? 'border-transparent text-slate-500 cursor-not-allowed opacity-50'
-                      : activeTab === 'approval'
-                      ? 'border-cyan-400 text-cyan-400 cursor-pointer'
-                      : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
-                  }`}
-                >
-                  <ShieldCheck className="w-4 h-4 flex-shrink-0" />
-                  <span className="hidden sm:inline">Approval</span>
-                  {!isNew && approvalCount > 0 && (
-                    <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                      {approvalCount}
                     </span>
                   )}
                 </button>
@@ -2687,15 +2655,6 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
               </div>
             )}
 
-            {/* TAB CONTENT: APPROVAL */}
-            {!tabLoading && activeTab === 'approval' && !isNew && (
-              <OrderApprovalTab
-                targetId={targetId}
-                isDark={isDark}
-                onTotalApprovalsChange={(count) => setApprovalCount(count)}
-              />
-            )}
-
             {/* TAB CONTENT: REQUISITIONS */}
             {!tabLoading && activeTab === 'requisitions' && !isNew && (
               <div className="p-6 sm:p-8">
@@ -3336,6 +3295,8 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         onClose={() => setShowPrintModal(false)}
         order={{
           ...docHeader,
+          id: targetId || docHeader?.c_order_id || docHeader?.id,
+          c_order_id: targetId || docHeader?.c_order_id || docHeader?.id,
           client_name: clientDisplayName,
           logo_base64: docHeader?.logo_base64 || options?.logo_base64,
           address_lines: docHeader?.address_lines || options?.address_lines,
