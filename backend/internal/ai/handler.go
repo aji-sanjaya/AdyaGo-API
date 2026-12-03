@@ -33,7 +33,7 @@ type ChatResponseBody struct {
 func (h *Handler) Chat(c *gin.Context) {
 	var req ChatHTTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "message wajib diisi"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "message is required"})
 		return
 	}
 

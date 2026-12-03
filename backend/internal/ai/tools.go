@@ -3,6 +3,7 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"factoryhub-go/internal/database"
 	"gorm.io/gorm"
@@ -113,9 +114,17 @@ func (r *ToolRegistry) register() {
 }
 
 func (r *ToolRegistry) Execute(name, argsJSON string) (string, error) {
+	trimmed := strings.TrimSpace(argsJSON)
+	if trimmed == "" || trimmed == "null" {
+		trimmed = "{}"
+	}
+
 	var args map[string]interface{}
-	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+	if err := json.Unmarshal([]byte(trimmed), &args); err != nil {
 		return "", fmt.Errorf("parse args: %w", err)
+	}
+	if args == nil {
+		args = map[string]interface{}{}
 	}
 
 	switch name {

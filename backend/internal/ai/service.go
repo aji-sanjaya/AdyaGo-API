@@ -62,15 +62,17 @@ func (s *Service) Chat(history []Message, userMessage string) (string, error) {
 
 		// Eksekusi setiap tool call yang diminta model
 		for _, tc := range resp.Message.ToolCalls {
-			result, err := s.registry.Execute(tc.Function.Name, tc.Function.Arguments)
+			result, err := s.registry.Execute(tc.Function.Name, tc.Function.Arguments.String())
 			if err != nil {
-				result = fmt.Sprintf(`{"error": "%s"}`, err.Error())
+				errBytes, _ := json.Marshal(map[string]string{"error": err.Error()})
+				result = string(errBytes)
 			}
 
 			messages = append(messages, Message{
 				Role:       "tool",
 				Content:    result,
 				ToolCallID: tc.ID,
+				ToolName:   tc.Function.Name,
 			})
 		}
 	}

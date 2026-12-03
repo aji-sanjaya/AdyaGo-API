@@ -1,0 +1,44 @@
+# Sidecar infrastructure for AdyaAI Marketing Office (Phase 1+ Foundation)
+# NOTE: Separate from production iDempiere PostgreSQL (100.103.195.31).
+# iDempiere remains strictly read-only for SQL queries and written only via REST API.
+
+services:
+  adyago-redis:
+    image: redis:7-alpine
+    container_name: adyago-ai-office-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${AI_OFFICE_REDIS_PORT:-6379}:6379"
+    volumes:
+      - adyago_ai_redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Optional local pgvector database for semantic memory & knowledge embeddings only.
+  # Enable with: docker compose -f docker-compose.ai-office.yml --profile pgvector up -d
+  adyago-pgvector:
+    image: pgvector/pgvector:pg16
+    profiles: ["pgvector"]
+    container_name: adyago-ai-office-pgvector
+    environment:
+      POSTGRES_DB: "${AI_OFFICE_PGVECTOR_DB:-adyaai_memory}"
+      POSTGRES_USER: "${AI_OFFICE_PGVECTOR_USER:-adyaai}"
+      POSTGRES_PASSWORD: "${AI_OFFICE_PGVECTOR_PASSWORD:-CHANGE_ME_LOCAL_VECTOR_PASSWORD}"
+    ports:
+      - "${AI_OFFICE_PGVECTOR_PORT:-5433}:5432"
+    volumes:
+      - adyago_ai_pgvector_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AI_OFFICE_PGVECTOR_USER:-adyaai} -d ${AI_OFFICE_PGVECTOR_DB:-adyaai_memory}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  adyago_ai_redis_data:
+  adyago_ai_pgvector_data:

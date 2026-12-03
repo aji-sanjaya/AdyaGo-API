@@ -8,6 +8,20 @@ import (
 	"github.com/joho/godotenv"
 )
 
+type AIOfficeConfig struct {
+	OllamaBaseURL string
+	OllamaModel   string
+	OpenAIAPIKey  string
+	OpenAIModel   string
+	RedisAddr     string
+	RedisPassword string
+	StorageDir    string
+	MaxUploadMB   int
+	SODocTypeID   int
+	SOWarehouseID int
+	SOPriceListID int
+}
+
 type Config struct {
 	Port                string
 	GinMode             string
@@ -20,6 +34,7 @@ type Config struct {
 	IdempiereDBSSLMode  string
 	CORSAllowedOrigins  []string
 	ERP                 *IdempiereERPConfig
+	AIOffice            *AIOfficeConfig
 }
 
 func LoadConfig() (*Config, error) {
@@ -37,6 +52,19 @@ func LoadConfig() (*Config, error) {
 		IdempiereDBName:     getEnv("IDEMPIERE_DB_NAME", "idempiere"),
 		IdempiereDBSSLMode:  getEnv("IDEMPIERE_DB_SSLMODE", "disable"),
 		ERP:                 LoadIdempiereERPConfig(),
+		AIOffice: &AIOfficeConfig{
+			OllamaBaseURL: strings.TrimRight(getEnv("OLLAMA_BASE_URL", "http://localhost:11434"), "/"),
+			OllamaModel:   getEnv("OLLAMA_MODEL", "qwen3.5:4b"),
+			OpenAIAPIKey:  getEnv("OPENAI_API_KEY", ""),
+			OpenAIModel:   getEnv("OPENAI_MODEL", "gpt-4o-mini"),
+			RedisAddr:     strings.TrimSpace(getEnv("AI_OFFICE_REDIS_ADDR", "")),
+			RedisPassword: getEnv("AI_OFFICE_REDIS_PASSWORD", ""),
+			StorageDir:    getEnv("AI_OFFICE_STORAGE_DIR", "./storage/ai-office"),
+			MaxUploadMB:   getEnvAsInt("AI_OFFICE_MAX_UPLOAD_MB", 20),
+			SODocTypeID:   getEnvAsInt("AI_OFFICE_SO_DOCTYPE_ID", 0),
+			SOWarehouseID: getEnvAsInt("AI_OFFICE_SO_WAREHOUSE_ID", 0),
+			SOPriceListID: getEnvAsInt("AI_OFFICE_SO_PRICELIST_ID", 0),
+		},
 	}
 
 	origins := getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173")

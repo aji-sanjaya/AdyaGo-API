@@ -11,6 +11,7 @@ import (
 
 	"factoryhub-go/config"
 	"factoryhub-go/internal/ai"
+	"factoryhub-go/internal/aioffice"
 	"factoryhub-go/internal/auth"
 	"factoryhub-go/internal/dashboard"
 	"factoryhub-go/internal/database"
@@ -75,6 +76,11 @@ func main() {
 	aiService := ai.NewService(ollamaClient, toolRegistry)
 	aiHandler := ai.NewHandler(aiService)
 
+	// Initialize AdyaAI Marketing Office module
+	aiOfficeBus := aioffice.NewEventBus()
+	aiOfficeService := aioffice.NewService(dbInstance, idempiereClient, cfg, aiOfficeBus)
+	aiOfficeHandler := aioffice.NewHandler(aiOfficeService, aiOfficeBus)
+
 	// Setup Gin router
 	r := gin.Default()
 
@@ -114,6 +120,7 @@ func main() {
 		orderHandler.RegisterRoutes(protected)
 		notifHandler.RegisterRoutes(protected)
 		aiHandler.RegisterRoutes(protected)
+		aiOfficeHandler.RegisterRoutes(protected)
 	}
 
 	// Graceful server startup

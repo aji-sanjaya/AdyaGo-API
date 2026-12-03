@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -28,17 +29,67 @@ type Message struct {
 	Content    string     `json:"content"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+	ToolName   string     `json:"tool_name,omitempty"`
 }
 
 type ToolCall struct {
-	ID       string          `json:"id"`
-	Type     string          `json:"type"`
+	ID       string           `json:"id,omitempty"`
+	Type     string           `json:"type,omitempty"`
 	Function ToolCallFunction `json:"function"`
 }
 
 type ToolCallFunction struct {
-	Name      string `json:"name"`
-	Arguments string `json:"arguments"`
+	Name      string        `json:"name"`
+	Arguments ToolArguments `json:"arguments"`
+}
+
+// ToolArguments handles both native Ollama JSON object arguments and OpenAI-style JSON strings.
+type ToolArguments json.RawMessage
+
+func (a *ToolArguments) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		*a = ToolArguments("{}")
+		return nil
+	}
+
+	if trimmed[0] == '"' {
+		var rawStr string
+		if err := json.Unmarshal(trimmed, &rawStr); err != nil {
+			return err
+		}
+		inner := strings.TrimSpace(rawStr)
+		if inner == "" {
+			*a = ToolArguments("{}")
+			return nil
+		}
+		if !json.Valid([]byte(inner)) {
+			return fmt.Errorf("invalid tool arguments JSON string: %s", inner)
+		}
+		*a = ToolArguments(inner)
+		return nil
+	}
+
+	copied := make([]byte, len(trimmed))
+	copy(copied, trimmed)
+	*a = ToolArguments(copied)
+	return nil
+}
+
+func (a ToolArguments) MarshalJSON() ([]byte, error) {
+	trimmed := bytes.TrimSpace(a)
+	if len(trimmed) == 0 {
+		return []byte("{}"), nil
+	}
+	return trimmed, nil
+}
+
+func (a ToolArguments) String() string {
+	trimmed := bytes.TrimSpace(a)
+	if len(trimmed) == 0 {
+		return "{}"
+	}
+	return string(trimmed)
 }
 
 type Tool struct {

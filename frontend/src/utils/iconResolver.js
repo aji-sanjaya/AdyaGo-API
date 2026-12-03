@@ -1,200 +1,188 @@
 import React from 'react';
-import { 
-  LayoutDashboard, ShoppingCart, ShoppingBag, Briefcase, FolderKanban, 
-  Banknote, CheckSquare, Calculator, Warehouse, ArrowRight,
-  Boxes, ShieldCheck, TrendingUp, TrendingDown, Layers, ChevronRight,
-  Truck, Factory, CalendarDays, Calendar, ClipboardCheck, ClipboardList,
-  BarChart3, BarChart, PieChart, LineChart, FileText, Settings, Users,
-  User, UserCheck, UserPlus, Package, PackageCheck, PackagePlus,
-  PackageSearch, Wrench, Cpu, Database, Sparkles, Receipt, DollarSign,
-  Coins, CreditCard, Wallet, Activity, Gauge, Archive, Inbox, Tag,
-  ShieldAlert, Shield, Award, FileSpreadsheet, ScanBarcode, QrCode,
-  Sliders, SlidersHorizontal, History, MessageSquare, Lock, Key,
-  Globe, Search, RefreshCw, Send, HelpCircle, HardHat, Cog,
-  Hammer, Flame, Workflow, Zap, Scale, Container, Ship, Plane,
-  MapPin, Navigation, CheckCircle2, AlertTriangle, BadgeCheck,
-  FileCheck, Clock, Timer, Handshake, Landmark, Printer, Download,
-  Upload, Filter, Folder, FolderOpen, Mail, Phone, ExternalLink,
-  ReceiptText, CircleDollarSign
-} from 'lucide-react';
+import * as LucideIcons from 'lucide-react';
+
+const NON_ICON_EXPORTS = new Set([
+  'default',
+  '__esModule',
+  'icons',
+  'Icon',
+  'createLucideIcon',
+]);
+
+function isValidLucideComponent(comp) {
+  return (
+    typeof comp === 'function' ||
+    (typeof comp === 'object' && comp !== null && typeof comp.render === 'function')
+  );
+}
 
 /**
- * Master Icon Dictionary mapping database strings to Lucide icon components.
- * Normalized to lowercase alphanumeric with hyphen (-).
+ * Dynamic lookup index of all official Lucide icons and aliases bundled in `lucide-react`.
+ * Keys are normalized to lowercase alphanumeric (e.g., "botmessagesquare", "barchart3").
  */
-export const ICON_MAP = {
-  // 1. Dashboards & Analytics
-  'dashboard': LayoutDashboard,
-  'layout-dashboard': LayoutDashboard,
-  'chart': BarChart3,
-  'bar-chart': BarChart3,
-  'bar-chart-3': BarChart3,
-  'pie-chart': PieChart,
-  'line-chart': LineChart,
-  'trending-up': TrendingUp,
-  'trending-down': TrendingDown,
-  'activity': Activity,
-  'gauge': Gauge,
+export const LUCIDE_ICON_LOOKUP = (() => {
+  const map = Object.create(null);
+  for (const [exportName, comp] of Object.entries(LucideIcons)) {
+    if (NON_ICON_EXPORTS.has(exportName)) continue;
+    if (exportName.startsWith('Lucide') || exportName.endsWith('Icon')) continue;
+    if (!isValidLucideComponent(comp)) continue;
+    map[exportName.toLowerCase()] = comp;
+  }
+  return map;
+})();
 
-  // 2. Procurement & Purchasing
-  'shopping-cart': ShoppingCart,
-  'shop': ShoppingCart,
-  'purchase': ShoppingCart,
-  'procurement': ShoppingCart,
-  'shopping-bag': ShoppingBag,
-  'package': Package,
-  'packages': Package,
-  'package-check': PackageCheck,
-  'package-plus': PackagePlus,
-  'package-search': PackageSearch,
-  'boxes': Boxes,
-  'box': Boxes,
-  'tag': Tag,
-  'receipt': Receipt,
-  'receipt-text': ReceiptText,
-  'inbox': Inbox,
-  'scale': Scale,
-
-  // 3. Warehouse, Logistics & Supply Chain
-  'warehouse': Warehouse,
-  'wms': Warehouse,
-  'delivery': Truck,
-  'truck': Truck,
-  'container': Container,
-  'archive': Archive,
-  'barcode': ScanBarcode,
-  'scan-barcode': ScanBarcode,
-  'qr-code': QrCode,
-  'ship': Ship,
-  'plane': Plane,
-  'map-pin': MapPin,
-  'navigation': Navigation,
-
-  // 4. Approvals, Documents & Compliance
-  'briefcase': Briefcase,
-  'approval': Briefcase,
-  'clipboard': ClipboardCheck,
-  'clipboard-check': ClipboardCheck,
-  'clipboard-list': ClipboardList,
-  'quality': ShieldCheck,
-  'shield-check': ShieldCheck,
-  'shield': Shield,
-  'shield-alert': ShieldAlert,
-  'award': Award,
-  'badge-check': BadgeCheck,
-  'file-check': FileCheck,
-  'file-text': FileText,
-  'document': FileText,
-  'file-spreadsheet': FileSpreadsheet,
-  'history': History,
-  'clock': Clock,
-  'timer': Timer,
-  'check-circle': CheckCircle2,
-  'alert-triangle': AlertTriangle,
-
-  // 5. Sales & Customer Relations
-  'sales': TrendingUp,
-  'task': CheckSquare,
-  'tasks': CheckSquare,
-  'check-square': CheckSquare,
-  'users': Users,
-  'user': User,
-  'user-check': UserCheck,
-  'user-plus': UserPlus,
-  'handshake': Handshake,
-  'mail': Mail,
-  'phone': Phone,
-
-  // 6. Finance & Accounting
-  'finance': Banknote,
-  'cash': Banknote,
-  'banknote': Banknote,
-  'dollar': DollarSign,
-  'dollar-sign': DollarSign,
-  'circle-dollar': CircleDollarSign,
-  'coins': Coins,
-  'credit-card': CreditCard,
-  'wallet': Wallet,
-  'calculator': Calculator,
-  'calc': Calculator,
-  'landmark': Landmark,
-
-  // 7. Manufacturing, Engineering & Maintenance
-  'production': Factory,
-  'factory': Factory,
-  'wrench': Wrench,
-  'hammer': Hammer,
-  'hardhat': HardHat,
-  'hard-hat': HardHat,
-  'cog': Cog,
-  'cpu': Cpu,
-  'workflow': Workflow,
-  'flame': Flame,
-  'zap': Zap,
-
-  // 8. Planning, Schedule & Master Data
-  'planning': CalendarDays,
-  'calendar': Calendar,
-  'calendar-days': CalendarDays,
-  'database': Database,
-  'settings': Settings,
-  'sliders': Sliders,
-  'sliders-horizontal': SlidersHorizontal,
-  'filter': Filter,
-  'layers': Layers,
-  'lock': Lock,
-  'key': Key,
-  'globe': Globe,
-  'search': Search,
-  'refresh-cw': RefreshCw,
-  'send': Send,
-  'message-square': MessageSquare,
-  'help-circle': HelpCircle,
-  'printer': Printer,
-  'download': Download,
-  'upload': Upload,
-  'external-link': ExternalLink,
-  'sparkles': Sparkles,
-
-  // 9. Folders & Reports
-  'folders': FolderKanban,
-  'folder': Folder,
-  'folder-open': FolderOpen,
-  'folder-kanban': FolderKanban,
-  'report': FolderKanban,
-  'reports': FolderKanban,
+/**
+ * Custom domain aliases preserved for backward compatibility with existing iDempiere records.
+ * Official Lucide icon names from https://lucide.dev/icons/ are resolved first via LUCIDE_ICON_LOOKUP.
+ */
+export const LEGACY_ICON_ALIASES = {
+  dashboard: LucideIcons.LayoutDashboard,
+  chart: LucideIcons.BarChart3,
+  shop: LucideIcons.ShoppingCart,
+  purchase: LucideIcons.ShoppingCart,
+  procurement: LucideIcons.ShoppingCart,
+  packages: LucideIcons.Package,
+  wms: LucideIcons.Warehouse,
+  delivery: LucideIcons.Truck,
+  approval: LucideIcons.Briefcase,
+  quality: LucideIcons.ShieldCheck,
+  document: LucideIcons.FileText,
+  sales: LucideIcons.TrendingUp,
+  task: LucideIcons.CheckSquare,
+  tasks: LucideIcons.CheckSquare,
+  finance: LucideIcons.Banknote,
+  cash: LucideIcons.Banknote,
+  dollar: LucideIcons.DollarSign,
+  'circle-dollar': LucideIcons.CircleDollarSign,
+  calc: LucideIcons.Calculator,
+  production: LucideIcons.Factory,
+  planning: LucideIcons.CalendarDays,
+  report: LucideIcons.FolderKanban,
+  reports: LucideIcons.FolderKanban,
 };
+
+// Re-export for API backward compatibility.
+export const ICON_MAP = LEGACY_ICON_ALIASES;
+
+/**
+ * Normalizes any Lucide icon value copied from https://lucide.dev/icons/ or database records.
+ * Supports kebab-case ("bot-message-square"), PascalCase ("BotMessageSquare"),
+ * JSX ("<Bot className=\"w-4 h-4\" />"), full lucide.dev URLs, and "lucide:" prefixes.
+ */
+function normalizeIconInput(raw = '') {
+  let str = String(raw ?? '').trim();
+  if (!str) {
+    return { clean: '', compact: '' };
+  }
+
+  // Strip full https://lucide.dev/icons/... URLs along with query/hash/trailing slashes.
+  if (/^https?:\/\/(?:www\.)?lucide\.dev\/icons\/?/i.test(str)) {
+    str = str.replace(/^https?:\/\/(?:www\.)?lucide\.dev\/icons\/?/i, '');
+    str = str.split(/[?#]/)[0].replace(/\/+$/, '').trim();
+  }
+
+  if (!str) {
+    return { clean: '', compact: '' };
+  }
+
+  // Extract component name from JSX snippets like "<BotMessageSquare />" or "<Bot className='w-4 h-4' />".
+  const jsxMatch = str.match(/^<\s*([A-Za-z][A-Za-z0-9_-]*)(?:\s+[\s\S]*?)?\/?>$/);
+  if (jsxMatch) {
+    str = jsxMatch[1];
+  }
+
+  // Strip optional "lucide:", "lucide-", "lucide_", or "lucide " prefixes.
+  str = str.replace(/^lucide[:\-_\s]+/i, '').trim();
+
+  const clean = str.toLowerCase().replace(/[\s_]+/g, '-');
+  const compact = clean.replace(/[^a-z0-9]/g, '');
+
+  return { clean, compact };
+}
+
+/**
+ * Resolves an icon string directly against all official Lucide React icon components.
+ */
+function lookupLucideIcon(raw = '') {
+  const { compact } = normalizeIconInput(raw);
+  if (!compact) return null;
+
+  if (LUCIDE_ICON_LOOKUP[compact]) {
+    return LUCIDE_ICON_LOOKUP[compact];
+  }
+
+  const withoutPrefix = compact.replace(/^lucide/, '');
+  if (withoutPrefix && LUCIDE_ICON_LOOKUP[withoutPrefix]) {
+    return LUCIDE_ICON_LOOKUP[withoutPrefix];
+  }
+
+  const withoutSuffix = compact.replace(/icon$/, '');
+  if (withoutSuffix && LUCIDE_ICON_LOOKUP[withoutSuffix]) {
+    return LUCIDE_ICON_LOOKUP[withoutSuffix];
+  }
+
+  const withoutBoth = withoutPrefix.replace(/icon$/, '');
+  if (withoutBoth && LUCIDE_ICON_LOOKUP[withoutBoth]) {
+    return LUCIDE_ICON_LOOKUP[withoutBoth];
+  }
+
+  return null;
+}
+
+/**
+ * Returns true if the given value matches any bundled official Lucide icon.
+ */
+export function hasLucideIcon(iconName = '') {
+  return Boolean(lookupLucideIcon(iconName));
+}
 
 /**
  * Dynamically resolves a Lucide icon component.
  * Fallback priority:
- * 1. Exact match in ICON_MAP (with sanitized lowercase/hyphen)
- * 2. Keyword heuristic on menu title
- * 3. Default LayoutDashboard icon
+ * 1. Direct official Lucide icon from https://lucide.dev/icons/ (all bundled icons & aliases)
+ * 2. Legacy custom ERP domain aliases (LEGACY_ICON_ALIASES)
+ * 3. Keyword heuristic on menu title
+ * 4. Default LayoutDashboard icon
  */
 export function resolveIconComponent(iconName = '', menuName = '') {
-  const cleanIcon = (iconName || '').trim().toLowerCase().replace(/_/g, '-');
-  if (ICON_MAP[cleanIcon]) {
-    return ICON_MAP[cleanIcon];
+  const directLucide = lookupLucideIcon(iconName);
+  if (directLucide) {
+    return directLucide;
+  }
+
+  const { clean, compact } = normalizeIconInput(iconName);
+  if (LEGACY_ICON_ALIASES[clean]) {
+    return LEGACY_ICON_ALIASES[clean];
+  }
+  if (LEGACY_ICON_ALIASES[compact]) {
+    return LEGACY_ICON_ALIASES[compact];
   }
 
   // Keyword heuristic fallback based on title
   const title = (menuName || '').toLowerCase();
-  if (title.includes('procure') || title.includes('purchas') || title.includes('pr') || title.includes('po')) return ShoppingCart;
-  if (title.includes('approv')) return Briefcase;
-  if (title.includes('report')) return FolderKanban;
-  if (title.includes('finan') || title.includes('cash') || title.includes('bank') || title.includes('invoice')) return Banknote;
-  if (title.includes('sale') || title.includes('cust')) return TrendingUp;
-  if (title.includes('ware') || title.includes('wms') || title.includes('stock') || title.includes('invent')) return Warehouse;
-  if (title.includes('deliv') || title.includes('ship') || title.includes('truck')) return Truck;
-  if (title.includes('qual') || title.includes('qc') || title.includes('qa')) return ShieldCheck;
-  if (title.includes('prod') || title.includes('mfg') || title.includes('work order')) return Factory;
-  if (title.includes('plan') || title.includes('sched') || title.includes('cal')) return CalendarDays;
-  if (title.includes('fa') || title.includes('asset') || title.includes('calc')) return Calculator;
-  if (title.includes('user') || title.includes('role') || title.includes('employee')) return Users;
-  if (title.includes('setting') || title.includes('config')) return Settings;
+  if (title.includes('procure') || title.includes('purchas') || title.includes('pr') || title.includes('po')) return LucideIcons.ShoppingCart;
+  if (title.includes('approv')) return LucideIcons.Briefcase;
+  if (title.includes('report')) return LucideIcons.FolderKanban;
+  if (title.includes('finan') || title.includes('cash') || title.includes('bank') || title.includes('invoice')) return LucideIcons.Banknote;
+  if (title.includes('sale') || title.includes('cust')) return LucideIcons.TrendingUp;
+  if (title.includes('ware') || title.includes('wms') || title.includes('stock') || title.includes('invent')) return LucideIcons.Warehouse;
+  if (title.includes('deliv') || title.includes('ship') || title.includes('truck')) return LucideIcons.Truck;
+  if (title.includes('qual') || title.includes('qc') || title.includes('qa')) return LucideIcons.ShieldCheck;
+  if (title.includes('prod') || title.includes('mfg') || title.includes('work order')) return LucideIcons.Factory;
+  if (title.includes('plan') || title.includes('sched') || title.includes('cal')) return LucideIcons.CalendarDays;
+  if (title.includes('fa') || title.includes('asset') || title.includes('calc')) return LucideIcons.Calculator;
+  if (title.includes('user') || title.includes('role') || title.includes('employee')) return LucideIcons.Users;
+  if (title.includes('setting') || title.includes('config')) return LucideIcons.Settings;
+  if (
+    title.includes('conversation') ||
+    title.includes('assistant') ||
+    /\bai\b/.test(title) ||
+    /\bbot\b/.test(title)
+  ) {
+    return LucideIcons.Bot;
+  }
 
-  return LayoutDashboard;
+  return LucideIcons.LayoutDashboard;
 }
 
 /**

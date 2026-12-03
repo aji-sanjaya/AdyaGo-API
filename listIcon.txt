@@ -1,19 +1,25 @@
 ================================================================================
-FACTORYHUB / ADYAGO - LUCIDE ICON REFERENCE CHEAT SHEET FOR IDEMPIERE
+FACTORYHUB / ADYAGO - LUCIDE ICON REFERENCE FOR IDEMPIERE
 ================================================================================
 Table  : adw_web_portal_menus
 Column : icon
 
-Usage Note:
-Copy the exact string in the [ICON VALUE] column and paste it directly into
-the `icon` column of the `adw_web_portal_menus` table.
-The frontend resolves these values dynamically into Lucide React vector icons
-across the Home Visual App Launcher and the Sidebar Navigation.
+Dynamic Lucide Support:
+You can now copy ANY icon name directly from https://lucide.dev/icons/ (all
+1,555+ icons in lucide-react v0.475.0) and paste it into `adw_web_portal_menus.icon`.
+The frontend (`frontend/src/utils/iconResolver.js`) automatically resolves:
+  - Standard kebab-case from lucide.dev (e.g. `bot-message-square`, `brain-circuit`)
+  - PascalCase component names (e.g. `BotMessageSquare`, `ShoppingCart`)
+  - Pasted JSX snippets (e.g. `<Bot />` or `<Bot className="w-4 h-4" />`)
+  - Full lucide.dev URLs (e.g. `https://lucide.dev/icons/sparkles`)
+  - Custom legacy ERP domain aliases listed below (e.g. `dashboard`, `wms`, `procurement`)
 
 Example SQL Update:
   UPDATE adw_web_portal_menus 
-  SET icon = 'warehouse' 
+  SET icon = 'bot-message-square' 
   WHERE adw_web_portal_menus_id = 1000004;
+
+Curated Quick Reference Below (plus ALL icons on https://lucide.dev/icons/):
 
 ================================================================================
 1. DASHBOARDS & EXECUTIVE ANALYTICS

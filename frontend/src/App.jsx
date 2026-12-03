@@ -18,6 +18,7 @@ import CreateRequisitionPage from './pages/requisition/create-pr/CreateRequisiti
 import CreatePoPage from './pages/order/create-po/CreatePoPage';
 import CreatePurchaseOrderPage from './pages/order/create-po/CreatePurchaseOrderPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
+import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
 function RequisitionIndexDispatcher() {
   const [searchParams] = useSearchParams();
@@ -50,7 +51,8 @@ function AppContent() {
     location.pathname.includes('-dashboard') ||
     location.pathname.startsWith('/create-pr') ||
     location.pathname.startsWith('/create-po') ||
-    location.pathname.startsWith('/conversation-ai');
+    location.pathname.startsWith('/conversation-ai') ||
+    location.pathname.startsWith('/ai-office-marketing');
 
   return (
     <>
@@ -127,6 +129,22 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <ConversationAIPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ai-office-marketing"
+              element={
+                <ProtectedRoute>
+                  <AiOfficeMarketingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ai-office-marketing/*"
+              element={
+                <ProtectedRoute>
+                  <AiOfficeMarketingPage />
                 </ProtectedRoute>
               }
             />
