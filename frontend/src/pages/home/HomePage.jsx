@@ -320,7 +320,7 @@ export default function HomePage() {
           title: `Purchase Request ${r.documentno || r.document_no || `#${r.id || idx + 1}`}`,
           status: mapDocStatusLabel(r.docstatus || r.doc_status),
           timeText: formatRelativeTime(r.updated || r.created || r.datedoc),
-          path: '/create-pr',
+          path: '/requisitions',
           tone: idx === 0 ? 'blue' : idx === 1 ? 'amber' : 'emerald',
         }));
         setRecentActivities(top3);
@@ -330,7 +330,7 @@ export default function HomePage() {
           title: n.title || n.documentno || n.message || 'Activity Update',
           status: n.status || n.type || 'Updated',
           timeText: formatRelativeTime(n.created || n.updated || n.timestamp),
-          path: n.path || '/create-pr',
+          path: n.path || '/requisitions',
           tone: idx === 0 ? 'blue' : idx === 1 ? 'amber' : 'emerald',
         }));
         setRecentActivities(top3);
@@ -409,7 +409,7 @@ export default function HomePage() {
       valueClass: isDark ? 'text-white' : 'text-slate-900',
       iconBg: isDark ? 'bg-blue-950/70 text-blue-400' : 'bg-blue-50 text-blue-600',
       Icon: ClipboardList,
-      onClick: () => navigate('/create-pr'),
+      onClick: () => navigate('/requisitions'),
     },
     {
       label: 'Waiting Approval',
@@ -417,7 +417,7 @@ export default function HomePage() {
       valueClass: kpiCounts.waitingApproval > 0 ? 'text-rose-600 dark:text-rose-400' : isDark ? 'text-white' : 'text-slate-900',
       iconBg: isDark ? 'bg-violet-950/70 text-violet-400' : 'bg-violet-50 text-violet-600',
       Icon: CheckCircle2,
-      onClick: () => navigate('/create-pr'),
+      onClick: () => navigate('/requisitions'),
     },
     {
       label: 'In Progress',
@@ -425,7 +425,7 @@ export default function HomePage() {
       valueClass: isDark ? 'text-white' : 'text-slate-900',
       iconBg: isDark ? 'bg-indigo-950/70 text-indigo-400' : 'bg-indigo-50 text-indigo-600',
       Icon: FileText,
-      onClick: () => navigate('/create-pr'),
+      onClick: () => navigate('/requisitions'),
     },
     {
       label: 'Completed',
@@ -433,7 +433,7 @@ export default function HomePage() {
       valueClass: isDark ? 'text-white' : 'text-slate-900',
       iconBg: isDark ? 'bg-emerald-950/70 text-emerald-400' : 'bg-emerald-50 text-emerald-600',
       Icon: CheckCircle2,
-      onClick: () => navigate('/create-pr'),
+      onClick: () => navigate('/requisitions'),
     },
   ];
 
@@ -496,7 +496,7 @@ export default function HomePage() {
             {/* Notification Bell */}
             <button
               type="button"
-              onClick={() => navigate('/create-pr')}
+              onClick={() => navigate('/requisitions')}
               title="Notifications"
               className={`relative p-2 rounded-xl transition-colors cursor-pointer ${
                 isDark
@@ -889,7 +889,7 @@ export default function HomePage() {
                     <button
                       key={act.id}
                       type="button"
-                      onClick={() => navigate(act.path || '/create-pr')}
+                      onClick={() => navigate(act.path || '/requisitions')}
                       className={`w-full group flex items-center justify-between gap-3 p-3 rounded-xl transition-colors text-left cursor-pointer ${
                         isDark
                           ? 'hover:bg-slate-800/80'

@@ -588,7 +588,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
     try {
       await requisitionApi.deleteRequisition(targetId, session?.token);
       setShowDeleteDocModal(false);
-      navigate('/create-pr', { replace: true });
+      navigate('/requisitions', { replace: true });
     } catch (err) {
       console.error('Failed to delete requisition:', err);
       const errMsg =
@@ -1109,9 +1109,9 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
         setSuccessMessage('Requisition created successfully!');
         if (newId) {
           const encId = encryptDocumentId(String(newId));
-          navigate(`/create-pr?documentID=${encId}`, { replace: true });
+          navigate(`/requisitions?documentID=${encId}`, { replace: true });
         } else {
-          navigate('/create-pr', { replace: true });
+          navigate('/requisitions', { replace: true });
         }
       } else {
         await requisitionApi.updateRequisition(
@@ -1178,9 +1178,9 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
         setSuccessMessage('Requisition created successfully!');
         if (newId) {
           const encId = encryptDocumentId(String(newId));
-          navigate(`/create-pr?documentID=${encId}`, { replace: true });
+          navigate(`/requisitions?documentID=${encId}`, { replace: true });
         } else {
-          navigate('/create-pr', { replace: true });
+          navigate('/requisitions', { replace: true });
         }
       } else {
         await requisitionApi.updateRequisition(targetId, payload, newToken);
@@ -1332,9 +1332,9 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
       ) : invalidToken ? (
         <InvalidDocumentState
           moduleName="Purchase Requisition"
-          backUrl="/create-pr"
+          backUrl="/requisitions"
           backLabel="Back to Requisition List"
-          createUrl="/create-pr/new"
+          createUrl="/requisitions/new"
           createLabel="Create New PR"
           rawToken={rawParam}
         />
@@ -1381,7 +1381,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 type="button"
-                onClick={() => navigate('/create-pr')}
+                onClick={() => navigate('/requisitions')}
                 disabled={submitting || processingAction || deletingDoc}
                 title={isNew ? 'Cancel & Back to List' : 'Back to Requisition List'}
                 aria-label="Back to List"

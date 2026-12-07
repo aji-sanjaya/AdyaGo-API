@@ -1,0 +1,13 @@
+{
+  "default_doc_base_type": "POO",
+  "default_page_limit": 10,
+  "max_attachment_size_mb": 10,
+  "require_cost_center": true,
+  "require_payment_term": true,
+  "enable_withholding_tax": true,
+  "allow_reactivate_completed": false,
+  "pdf_signature_col2_fallback": "Checked By",
+  "pdf_signature_col3_fallback": "Approved By",
+  "workflow_process_value": "Process_Order",
+  "updated_at": "2026-12-07T03:25:47.531931Z"
+}

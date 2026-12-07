@@ -191,4 +191,32 @@ export const requisitionApi = {
       })
       .then((res) => res.data);
   },
+
+  getReadiness: async (params = {}) => {
+    const response = await api.get('/requisitions/readiness', { params });
+    return response.data;
+  },
+
+  syncReadiness: async (params = {}) => {
+    const response = await api.post('/requisitions/readiness/sync', null, { params });
+    return response.data;
+  },
+
+  downloadSync2Pack: async (params = {}) => {
+    const response = await api.get('/requisitions/readiness/sync-2pack', {
+      params,
+      responseType: 'blob',
+    });
+    return response;
+  },
+
+  getModuleConfig: async () => {
+    const response = await api.get('/requisitions/module-config');
+    return response.data;
+  },
+
+  saveModuleConfig: async (payload) => {
+    const response = await api.put('/requisitions/module-config', payload);
+    return response.data;
+  },
 };

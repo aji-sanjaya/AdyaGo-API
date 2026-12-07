@@ -15,8 +15,10 @@ import DeliveryDashboardPage from './pages/dashboard/delivery/DeliveryDashboardP
 import WarehouseDashboardPage from './pages/dashboard/warehouse/WarehouseDashboardPage';
 import CreatePrPage from './pages/requisition/create-pr/CreatePrPage';
 import CreateRequisitionPage from './pages/requisition/create-pr/CreateRequisitionPage';
+import PrReadinessPage from './pages/requisition/readiness/PrReadinessPage';
 import CreatePoPage from './pages/order/create-po/CreatePoPage';
 import CreatePurchaseOrderPage from './pages/order/create-po/CreatePurchaseOrderPage';
+import PoReadinessPage from './pages/order/readiness/PoReadinessPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
@@ -49,7 +51,9 @@ function AppContent() {
 
   const isModulePage =
     location.pathname.includes('-dashboard') ||
+    location.pathname.startsWith('/requisitions') ||
     location.pathname.startsWith('/create-pr') ||
+    location.pathname.startsWith('/purchase-orders') ||
     location.pathname.startsWith('/create-po') ||
     location.pathname.startsWith('/conversation-ai') ||
     location.pathname.startsWith('/ai-office-marketing');
@@ -93,7 +97,7 @@ function AppContent() {
               }
             />
             <Route
-              path="/create-pr"
+              path="/requisitions"
               element={
                 <ProtectedRoute>
                   <RequisitionIndexDispatcher />
@@ -101,7 +105,7 @@ function AppContent() {
               }
             />
             <Route
-              path="/create-pr/new"
+              path="/requisitions/new"
               element={
                 <ProtectedRoute>
                   <CreateRequisitionPage key="new" documentIdParam="new" />
@@ -109,7 +113,18 @@ function AppContent() {
               }
             />
             <Route
-              path="/create-po"
+              path="/requisitions/readiness"
+              element={
+                <ProtectedRoute>
+                  <PrReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/create-pr" element={<Navigate to="/requisitions" replace />} />
+            <Route path="/create-pr/new" element={<Navigate to="/requisitions/new" replace />} />
+            <Route path="/create-pr/readiness" element={<Navigate to="/requisitions/readiness" replace />} />
+            <Route
+              path="/purchase-orders"
               element={
                 <ProtectedRoute>
                   <PoIndexDispatcher />
@@ -117,13 +132,24 @@ function AppContent() {
               }
             />
             <Route
-              path="/create-po/new"
+              path="/purchase-orders/new"
               element={
                 <ProtectedRoute>
                   <CreatePurchaseOrderPage key="new" documentIdParam="new" />
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/purchase-orders/readiness"
+              element={
+                <ProtectedRoute>
+                  <PoReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/create-po" element={<Navigate to="/purchase-orders" replace />} />
+            <Route path="/create-po/new" element={<Navigate to="/purchase-orders/new" replace />} />
+            <Route path="/create-po/readiness" element={<Navigate to="/purchase-orders/readiness" replace />} />
             <Route
               path="/conversation-ai"
               element={

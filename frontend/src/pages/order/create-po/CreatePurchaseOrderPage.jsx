@@ -643,9 +643,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         setSuccessMessage('Purchase Order created successfully!');
         if (newId) {
           const encId = encryptDocumentId(String(newId));
-          navigate(`/create-po?documentID=${encId}`, { replace: true });
+          navigate(`/purchase-orders?documentID=${encId}`, { replace: true });
         } else {
-          navigate('/create-po', { replace: true });
+          navigate('/purchase-orders', { replace: true });
         }
       } else {
         await orderApi.updateOrder(targetId, payload, session?.token);
@@ -724,9 +724,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         setSuccessMessage('Purchase Order created successfully!');
         if (newId) {
           const encId = encryptDocumentId(String(newId));
-          navigate(`/create-po?documentID=${encId}`, { replace: true });
+          navigate(`/purchase-orders?documentID=${encId}`, { replace: true });
         } else {
-          navigate('/create-po', { replace: true });
+          navigate('/purchase-orders', { replace: true });
         }
       } else {
         await orderApi.updateOrder(targetId, payload, newToken);
@@ -873,7 +873,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
     try {
       await orderApi.deleteOrder(targetId, session?.token);
       setShowDeleteDocModal(false);
-      navigate('/create-po', { replace: true });
+      navigate('/purchase-orders', { replace: true });
     } catch (err) {
       console.error('Failed to delete order:', err);
       const errMsg =
@@ -1253,9 +1253,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
       ) : invalidToken ? (
         <InvalidDocumentState
           moduleName="Purchase Order"
-          backUrl="/create-po"
+          backUrl="/purchase-orders"
           backLabel="Back to Purchase Order List"
-          createUrl="/create-po/new"
+          createUrl="/purchase-orders/new"
           createLabel="Create New PO"
           rawToken={rawParam}
         />
@@ -1302,7 +1302,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 type="button"
-                onClick={() => navigate('/create-po')}
+                onClick={() => navigate('/purchase-orders')}
                 disabled={submitting || processingAction || deletingDoc}
                 title={isNew ? 'Cancel & Back to List' : 'Back to Order List'}
                 aria-label="Back to List"

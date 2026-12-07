@@ -343,6 +343,22 @@ export default function CreatePoPage() {
               >
                 Updated: {lastRefreshed.toLocaleTimeString()}
               </span>
+              {Number(session?.roleId || session?.role_id) === 1000000 && (
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  type="button"
+                  onClick={() => navigate('/purchase-orders/readiness')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
+                    isDark
+                      ? 'bg-indigo-950/60 border-indigo-500/40 text-indigo-300 hover:bg-indigo-900/60'
+                      : 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
+                  }`}
+                  title="Inspect iDempiere PO tables, columns, ERD, and configurations (SuperUser only)"
+                >
+                  <span>Schema &amp; ERD Check</span>
+                </motion.button>
+              )}
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.96 }}
@@ -429,7 +445,7 @@ export default function CreatePoPage() {
               }}
               onView={(po) => {
                 const encId = encryptDocumentId(String(po.c_order_id));
-                navigate(`/create-po?documentID=${encId}`);
+                navigate(`/purchase-orders?documentID=${encId}`);
               }}
               onPrint={handlePrintPreview}
               printLoadingId={printLoadingId}
@@ -438,7 +454,7 @@ export default function CreatePoPage() {
               onOpenFilterModal={() => setFilterModalOpen(true)}
               activeFilterCount={activeFilterCount}
               onResetFilters={handleResetFilters}
-              onOpenCreate={() => navigate('/create-po?documentID=new')}
+              onOpenCreate={() => navigate('/purchase-orders?documentID=new')}
               isDark={isDark}
             />
           </motion.div>

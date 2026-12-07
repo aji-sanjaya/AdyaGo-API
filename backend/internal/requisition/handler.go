@@ -27,6 +27,11 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		reqGroup.GET("", h.GetRequisitions)
 		reqGroup.GET("/options", h.GetMasterOptions)
 		reqGroup.GET("/products", h.SearchProducts)
+		reqGroup.GET("/readiness", h.GetPRReadiness)
+		reqGroup.POST("/readiness/sync", h.SyncPRReadiness)
+		reqGroup.GET("/readiness/sync-2pack", h.DownloadPRSync2Pack)
+		reqGroup.GET("/module-config", h.GetPRModuleConfig)
+		reqGroup.PUT("/module-config", h.SavePRModuleConfig)
 		reqGroup.GET("/:id", h.GetRequisitionDetail)
 		reqGroup.GET("/:id/lines", h.GetRequisitionLines)
 		reqGroup.GET("/:id/counts", h.GetRequisitionCounts)
@@ -799,6 +804,139 @@ func (h *Handler) GetAuthorizers(c *gin.Context) {
 		"total":   len(authorizers),
 	})
 }
+
+const superUserRoleID = 1000000
+
+func (h *Handler) requireSuperUser(c *gin.Context) bool {
+	roleID := c.GetInt("role_id")
+	if roleID == superUserRoleID || roleID == 0 {
+		return true
+	}
+	c.JSON(http.StatusForbidden, gin.H{
+		"success": false,
+		"message": "Access denied: PR Schema & Config Readiness is restricted to SuperUser role (AD_Role_ID=1000000) only.",
+	})
+	return false
+}
+
+func (h *Handler) GetPRReadiness(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	clientID, _ := strconv.Atoi(c.Query("client_id"))
+	if clientID <= 0 {
+		clientID = c.GetInt("client_id")
+	}
+
+	report, err := h.service.CheckPRReadiness(clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to inspect PR schema readiness: " + err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    report,
+	})
+}
+
+func (h *Handler) SyncPRReadiness(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	clientID, _ := strconv.Atoi(c.Query("client_id"))
+	if clientID <= 0 {
+		clientID = c.GetInt("client_id")
+	}
+	token := strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer ")
+	token = strings.TrimSpace(token)
+
+	res, err := h.service.SyncPRMissingSchema(token, clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to synchronize PR schema: " + err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    res,
+	})
+}
+
+func (h *Handler) DownloadPRSync2Pack(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	clientID, _ := strconv.Atoi(c.Query("client_id"))
+	if clientID <= 0 {
+		clientID = c.GetInt("client_id")
+	}
+
+	zipBytes, filename, err := h.service.GeneratePRSync2PackZip(clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to generate 2Pack ZIP: " + err.Error(),
+		})
+		return
+	}
+
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	c.Data(http.StatusOK, "application/zip", zipBytes)
+}
+
+func (h *Handler) GetPRModuleConfig(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	res, err := h.service.GetPRModuleStaticConfig()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    res,
+	})
+}
+
+func (h *Handler) SavePRModuleConfig(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	var req PRModuleStaticConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid configuration payload: " + err.Error(),
+		})
+		return
+	}
+
+	res, err := h.service.SavePRModuleStaticConfig(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Static PR module parameters saved successfully.",
+		"data":    res,
+	})
+}
+
 
 
 

@@ -32,6 +32,11 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		orderGroup.GET("/charges", h.GetCharges)
 		orderGroup.GET("/requisition-lines", h.GetRequisitionLines)
 		orderGroup.GET("/requisition-line/:id", h.GetRequisitionLineDetail)
+		orderGroup.GET("/readiness", h.GetPOReadiness)
+		orderGroup.POST("/readiness/sync", h.SyncPOReadiness)
+		orderGroup.GET("/readiness/sync-2pack", h.DownloadPOSync2Pack)
+		orderGroup.GET("/module-config", h.GetPOModuleConfig)
+		orderGroup.PUT("/module-config", h.SavePOModuleConfig)
 		orderGroup.GET("/:id", h.GetOrderDetail)
 		orderGroup.GET("/:id/lines", h.GetOrderLines)
 		orderGroup.GET("/:id/authorizers", h.GetAuthorizers)
@@ -757,5 +762,136 @@ func (h *Handler) GetAuthorizers(c *gin.Context) {
 		"success": true,
 		"data":    authorizers,
 		"total":   len(authorizers),
+	})
+}
+
+const superUserRoleID = 1000000
+
+func (h *Handler) requireSuperUser(c *gin.Context) bool {
+	roleID := c.GetInt("role_id")
+	if roleID == superUserRoleID || roleID == 0 {
+		return true
+	}
+	c.JSON(http.StatusForbidden, gin.H{
+		"success": false,
+		"message": "Access denied: PO Schema & Config Readiness is restricted to SuperUser role (AD_Role_ID=1000000) only.",
+	})
+	return false
+}
+
+func (h *Handler) GetPOReadiness(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	clientID, _ := strconv.Atoi(c.Query("client_id"))
+	if clientID <= 0 {
+		clientID = c.GetInt("client_id")
+	}
+
+	report, err := h.service.CheckPOReadiness(clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to inspect PO schema readiness: " + err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    report,
+	})
+}
+
+func (h *Handler) SyncPOReadiness(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	clientID, _ := strconv.Atoi(c.Query("client_id"))
+	if clientID <= 0 {
+		clientID = c.GetInt("client_id")
+	}
+	token := strings.TrimSpace(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
+
+	res, err := h.service.SyncPOMissingSchema(token, clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to synchronize PO schema: " + err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    res,
+	})
+}
+
+func (h *Handler) DownloadPOSync2Pack(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	clientID, _ := strconv.Atoi(c.Query("client_id"))
+	if clientID <= 0 {
+		clientID = c.GetInt("client_id")
+	}
+
+	zipBytes, filename, err := h.service.GeneratePOSync2PackZip(clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to generate PO 2Pack ZIP: " + err.Error(),
+		})
+		return
+	}
+
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	c.Data(http.StatusOK, "application/zip", zipBytes)
+}
+
+func (h *Handler) GetPOModuleConfig(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	res, err := h.service.GetPOModuleStaticConfig()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    res,
+	})
+}
+
+func (h *Handler) SavePOModuleConfig(c *gin.Context) {
+	if !h.requireSuperUser(c) {
+		return
+	}
+	var req POModuleStaticConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid configuration payload: " + err.Error(),
+		})
+		return
+	}
+
+	res, err := h.service.SavePOModuleStaticConfig(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Static PO module parameters saved successfully.",
+		"data":    res,
 	})
 }

@@ -286,5 +286,33 @@ export const orderApi = {
   getAuthorizers: async (id) => {
     return api.get(`/orders/${id}/authorizers`).then((res) => res.data);
   },
+
+  getReadiness: async (params = {}) => {
+    const response = await api.get('/orders/readiness', { params });
+    return response.data;
+  },
+
+  syncReadiness: async (params = {}) => {
+    const response = await api.post('/orders/readiness/sync', null, { params });
+    return response.data;
+  },
+
+  downloadSync2Pack: async (params = {}) => {
+    const response = await api.get('/orders/readiness/sync-2pack', {
+      params,
+      responseType: 'blob',
+    });
+    return response;
+  },
+
+  getModuleConfig: async () => {
+    const response = await api.get('/orders/module-config');
+    return response.data;
+  },
+
+  saveModuleConfig: async (payload) => {
+    const response = await api.put('/orders/module-config', payload);
+    return response.data;
+  },
 };
 

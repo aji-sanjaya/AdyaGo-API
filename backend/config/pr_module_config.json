@@ -1,0 +1,14 @@
+{
+  "default_doc_base_type": "POR",
+  "default_priority_rule": "5",
+  "default_page_limit": 10,
+  "max_attachment_size_mb": 10,
+  "require_cost_center": true,
+  "require_department": false,
+  "require_price_list": true,
+  "allow_reactivate_completed": false,
+  "pdf_signature_col2_fallback": "Checked By",
+  "pdf_signature_col3_fallback": "Approved By",
+  "workflow_process_value": "Process_Requisition",
+  "updated_at": "2026-12-07T02:55:41.996493Z"
+}
