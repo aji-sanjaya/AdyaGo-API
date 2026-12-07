@@ -5,14 +5,154 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import ThemeToggle from '../../components/ThemeToggle';
 import { authApi } from '../../api/auth';
-import ModuleCard, { getModuleTheme } from './components/ModuleCard';
+import { requisitionApi } from '../../api/requisition';
+import { notificationApi } from '../../api/notification';
+import { resolveIconComponent } from '../../utils/iconResolver';
 import HomeSkeleton from './components/HomeSkeleton';
-import SpotlightBackground from './components/SpotlightBackground';
 import {
-  RefreshCw, LogOut, Sparkles, Search, X, LayoutGrid,
-  ListFilter, Building2, Shield, Network, Warehouse,
-  Clock, CheckCircle2, ChevronRight, SearchX, UserCheck
+  Search,
+  Bell,
+  HelpCircle,
+  ChevronDown,
+  ChevronRight,
+  ArrowRight,
+  LayoutGrid,
+  Clock,
+  Megaphone,
+  ClipboardList,
+  CheckCircle2,
+  FileText,
+  Settings,
+  RefreshCw,
+  LogOut,
+  Building2,
+  Shield,
+  Network,
+  Warehouse,
+  ShoppingCart,
+  SearchX,
+  Sparkles,
+  X,
 } from 'lucide-react';
+
+// Rich per-card themes for horizontal Main Menu tiles (light & dark mode)
+const MENU_CARD_THEMES = [
+  {
+    iconTile: 'from-sky-500 to-blue-600 shadow-blue-500/30',
+    glowLight: 'from-blue-500/0 via-blue-500/5 to-sky-400/20',
+    glowDark: 'from-sky-500/0 via-blue-600/10 to-sky-400/30',
+    hoverBorderLight: 'hover:border-blue-300',
+    hoverBorderDark: 'hover:border-sky-400/50',
+  },
+  {
+    iconTile: 'from-indigo-500 to-violet-600 shadow-violet-500/30',
+    glowLight: 'from-violet-500/0 via-violet-500/5 to-indigo-400/20',
+    glowDark: 'from-violet-500/0 via-indigo-600/10 to-violet-400/30',
+    hoverBorderLight: 'hover:border-violet-300',
+    hoverBorderDark: 'hover:border-violet-400/50',
+  },
+  {
+    iconTile: 'from-cyan-500 to-teal-600 shadow-cyan-500/30',
+    glowLight: 'from-cyan-500/0 via-cyan-500/5 to-teal-400/20',
+    glowDark: 'from-cyan-500/0 via-teal-600/10 to-cyan-400/30',
+    hoverBorderLight: 'hover:border-cyan-300',
+    hoverBorderDark: 'hover:border-cyan-400/50',
+  },
+  {
+    iconTile: 'from-purple-500 to-fuchsia-600 shadow-purple-500/30',
+    glowLight: 'from-purple-500/0 via-purple-500/5 to-fuchsia-400/20',
+    glowDark: 'from-purple-500/0 via-fuchsia-600/10 to-purple-400/30',
+    hoverBorderLight: 'hover:border-purple-300',
+    hoverBorderDark: 'hover:border-purple-400/50',
+  },
+  {
+    iconTile: 'from-teal-500 to-emerald-600 shadow-teal-500/30',
+    glowLight: 'from-teal-500/0 via-teal-500/5 to-emerald-400/20',
+    glowDark: 'from-teal-500/0 via-emerald-600/10 to-teal-400/30',
+    hoverBorderLight: 'hover:border-teal-300',
+    hoverBorderDark: 'hover:border-teal-400/50',
+  },
+  {
+    iconTile: 'from-blue-600 to-indigo-600 shadow-blue-600/30',
+    glowLight: 'from-blue-500/0 via-indigo-500/5 to-blue-400/20',
+    glowDark: 'from-blue-500/0 via-indigo-600/10 to-blue-400/30',
+    hoverBorderLight: 'hover:border-blue-300',
+    hoverBorderDark: 'hover:border-blue-400/50',
+  },
+  {
+    iconTile: 'from-violet-600 to-purple-600 shadow-violet-600/30',
+    glowLight: 'from-violet-500/0 via-purple-500/5 to-violet-400/20',
+    glowDark: 'from-violet-500/0 via-purple-600/10 to-violet-400/30',
+    hoverBorderLight: 'hover:border-violet-300',
+    hoverBorderDark: 'hover:border-violet-400/50',
+  },
+  {
+    iconTile: 'from-emerald-500 to-cyan-600 shadow-emerald-500/30',
+    glowLight: 'from-emerald-500/0 via-cyan-500/5 to-teal-400/20',
+    glowDark: 'from-emerald-500/0 via-cyan-600/10 to-teal-400/30',
+    hoverBorderLight: 'hover:border-emerald-300',
+    hoverBorderDark: 'hover:border-emerald-400/50',
+  },
+];
+
+const ANNOUNCEMENTS = [
+  {
+    id: 1,
+    title: 'System Update – AdyaGo',
+    body: 'Planned maintenance on Sat, Dec 12, 2026 (20:00 – 23:00 WIB). Some services will be temporarily unavailable.',
+    tag: 'Maintenance',
+    icon: Settings,
+  },
+  {
+    id: 2,
+    title: 'AI Marketing Office is Live',
+    body: 'Monitor Customer PO inbox triggers and collaborate with AI employees directly from the AdyaGo portal.',
+    tag: 'New Feature',
+    icon: Sparkles,
+  },
+  {
+    id: 3,
+    title: 'Standard iDempiere Approval Workflow',
+    body: 'Purchase Requisition and Purchase Order approvals now sync natively with iDempiere workflow signatures and QR verification.',
+    tag: 'Workflow',
+    icon: CheckCircle2,
+  },
+];
+
+function formatRelativeTime(dateInput) {
+  if (!dateInput) return 'Recently';
+  const dt = new Date(dateInput);
+  if (Number.isNaN(dt.getTime())) return 'Recently';
+  const diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} hour${diffHr === 1 ? '' : 's'} ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay} day${diffDay === 1 ? '' : 's'} ago`;
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function mapDocStatusLabel(status) {
+  switch ((status || '').toUpperCase()) {
+    case 'CO':
+      return 'Completed';
+    case 'CL':
+      return 'Closed';
+    case 'IP':
+      return 'Waiting Approval';
+    case 'DR':
+      return 'Draft';
+    case 'IN':
+      return 'Invalid';
+    case 'VO':
+    case 'RE':
+      return 'Voided';
+    default:
+      return status || 'Submitted';
+  }
+}
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -23,58 +163,80 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Search & Filter state
+  // KPI & Recent Activities state
+  const [kpiCounts, setKpiCounts] = useState({
+    myRequest: 0,
+    waitingApproval: 0,
+    inProgress: 0,
+    completed: 0,
+  });
+  const [recentActivities, setRecentActivities] = useState([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+
+  // UI interactive state
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [showAllApps, setShowAllApps] = useState(false);
+  const [announcementIdx, setAnnouncementIdx] = useState(0);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [contextInfoOpen, setContextInfoOpen] = useState(false);
+
   const searchInputRef = useRef(null);
+  const profileDropdownRef = useRef(null);
+  const contextDropdownRef = useRef(null);
 
   const roleId = session?.roleId || session?.role_id;
+  const clientId = session?.clientId || session?.client_id;
+  const orgId = session?.orgId || session?.org_id;
   const user = session?.user;
   const context = session?.contextDetails;
 
-  // Time-based greeting
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
+  // Ctrl+K / Cmd+K shortcut for search bar
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Today's formatted date
-  const todayFormatted = useMemo(() => {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date());
+  // Close dropdowns on outside click
+  useEffect(() => {
+    const onClickOutside = (e) => {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+      if (contextDropdownRef.current && !contextDropdownRef.current.contains(e.target)) {
+        setContextInfoOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
-  // User Initials
-  const userInitials = useMemo(() => {
-    const name = user?.name || user?.username || 'User';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return name.substring(0, 2).toUpperCase();
-  }, [user]);
+  // Auto-cycle announcements every 7 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setAnnouncementIdx((prev) => (prev + 1) % ANNOUNCEMENTS.length);
+    }, 7000);
+    return () => clearInterval(timer);
+  }, []);
 
-  // Fetch authorized root menus
+  // Fetch authorized root menus from ADW_Web_Portal_Menus
   useEffect(() => {
     if (!roleId) return;
-
     let isMounted = true;
     setLoading(true);
     setError(null);
     const startTime = Date.now();
-    const MIN_LOAD_TIME = 400; // Smooth loading animation duration
 
-    authApi.getWelcomeMenus(roleId)
+    authApi
+      .getWelcomeMenus(roleId)
       .then((res) => {
         if (!isMounted) return;
-        setMenus(res.data || []);
+        setMenus(Array.isArray(res.data) ? res.data : []);
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -83,44 +245,134 @@ export default function HomePage() {
       })
       .finally(() => {
         if (!isMounted) return;
-        const elapsed = Date.now() - startTime;
-        const remaining = Math.max(0, MIN_LOAD_TIME - elapsed);
+        const remaining = Math.max(0, 300 - (Date.now() - startTime));
         setTimeout(() => {
           if (isMounted) setLoading(false);
         }, remaining);
       });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [roleId]);
 
-  // Extract unique categories from menus for category filter pills
-  const availableCategories = useMemo(() => {
-    const cats = new Set(['All']);
-    menus.forEach((m) => {
-      const theme = getModuleTheme(m.name, m.icon);
-      if (theme.category) cats.add(theme.category);
-    });
-    return Array.from(cats);
-  }, [menus]);
+  // Fetch KPI counts & top 3 Recent Activities
+  useEffect(() => {
+    let isMounted = true;
+    const reqParams = {
+      limit: 50,
+      ...(clientId ? { client_id: clientId } : {}),
+      ...(orgId && Number(orgId) > 0 ? { org_id: orgId } : {}),
+    };
+    const notifParams = {
+      ...(clientId ? { client_id: clientId } : {}),
+      ...(user?.id ? { user_id: user.id } : {}),
+      ...(user?.username ? { username: user.username } : {}),
+    };
 
-  // Filtered menus based on search query & selected category
+    Promise.allSettled([
+      requisitionApi.getRequisitions(reqParams),
+      notificationApi.getNotifications(notifParams),
+    ]).then(([reqRes, notifRes]) => {
+      if (!isMounted) return;
+
+      let reqList = [];
+      if (reqRes.status === 'fulfilled') {
+        const raw = reqRes.value;
+        reqList = Array.isArray(raw) ? raw : raw?.data || raw?.records || raw?.requisitions || [];
+      }
+
+      let notifList = [];
+      if (notifRes.status === 'fulfilled') {
+        const raw = notifRes.value;
+        notifList = Array.isArray(raw) ? raw : raw?.data || raw?.notifications || [];
+      }
+
+      const waiting = reqList.filter((r) => (r.docstatus || r.doc_status || '').toUpperCase() === 'IP').length;
+      const inProgress = reqList.filter((r) => {
+        const st = (r.docstatus || r.doc_status || '').toUpperCase();
+        return st === 'DR' || st === 'IP';
+      }).length;
+      const completed = reqList.filter((r) => {
+        const st = (r.docstatus || r.doc_status || '').toUpperCase();
+        return st === 'CO' || st === 'CL';
+      }).length;
+
+      setKpiCounts({
+        myRequest: reqList.length,
+        waitingApproval: waiting,
+        inProgress,
+        completed,
+      });
+
+      setUnreadNotifCount(notifList.length);
+
+      // Build top 3 newest Recent Activities from requisitions (fallback to notifications)
+      const sortedReqs = [...reqList].sort((a, b) => {
+        const ta = new Date(a.updated || a.created || a.datedoc || 0).getTime();
+        const tb = new Date(b.updated || b.created || b.datedoc || 0).getTime();
+        return tb - ta;
+      });
+
+      if (sortedReqs.length > 0) {
+        const top3 = sortedReqs.slice(0, 3).map((r, idx) => ({
+          id: r.id || r.m_requisition_id || `req-${idx}`,
+          title: `Purchase Request ${r.documentno || r.document_no || `#${r.id || idx + 1}`}`,
+          status: mapDocStatusLabel(r.docstatus || r.doc_status),
+          timeText: formatRelativeTime(r.updated || r.created || r.datedoc),
+          path: '/create-pr',
+          tone: idx === 0 ? 'blue' : idx === 1 ? 'amber' : 'emerald',
+        }));
+        setRecentActivities(top3);
+      } else if (notifList.length > 0) {
+        const top3 = notifList.slice(0, 3).map((n, idx) => ({
+          id: n.id || `notif-${idx}`,
+          title: n.title || n.documentno || n.message || 'Activity Update',
+          status: n.status || n.type || 'Updated',
+          timeText: formatRelativeTime(n.created || n.updated || n.timestamp),
+          path: n.path || '/create-pr',
+          tone: idx === 0 ? 'blue' : idx === 1 ? 'amber' : 'emerald',
+        }));
+        setRecentActivities(top3);
+      } else {
+        setRecentActivities([]);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [clientId, orgId, user?.id, user?.username]);
+
+  // Filtered menus from ADW_Web_Portal_Menus
   const filteredMenus = useMemo(() => {
-    return menus.filter((m) => {
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        m.name.toLowerCase().includes(q) ||
-        (m.description && m.description.toLowerCase().includes(q));
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return menus;
+    return menus.filter(
+      (m) =>
+        (m.name || '').toLowerCase().includes(q) ||
+        (m.description || '').toLowerCase().includes(q) ||
+        (m.path || '').toLowerCase().includes(q)
+    );
+  }, [menus, searchQuery]);
 
-      const theme = getModuleTheme(m.name, m.icon);
-      const matchesCategory =
-        selectedCategory === 'All' || theme.category === selectedCategory;
+  const displayedMenus = useMemo(() => {
+    if (showAllApps || searchQuery.trim() !== '') return filteredMenus;
+    return filteredMenus.slice(0, 8);
+  }, [filteredMenus, showAllApps, searchQuery]);
 
-      return matchesSearch && matchesCategory;
-    });
-  }, [menus, searchQuery, selectedCategory]);
+  const handleOpenMenu = (menu) => {
+    sessionStorage.setItem('selected_root_id', String(menu.id));
+    sessionStorage.setItem('selected_root_name', menu.name);
+    if (menu.path) {
+      navigate(menu.path);
+    } else {
+      navigate('/procurement-dashboard');
+    }
+  };
 
   const handleSwitchRole = () => {
+    setProfileMenuOpen(false);
     const success = prepareSwitchRole();
     if (success) {
       navigate('/select-role');
@@ -131,517 +383,637 @@ export default function HomePage() {
   };
 
   const handleLogout = () => {
+    setProfileMenuOpen(false);
     logout();
     navigate('/login', { replace: true });
   };
 
-  const handleOpenMenu = (menu) => {
-    sessionStorage.setItem('selected_root_id', String(menu.id));
-    sessionStorage.setItem('selected_root_name', menu.name);
+  const userInitials = useMemo(() => {
+    const name = user?.name || user?.username || 'User';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return name.substring(0, 2).toUpperCase();
+  }, [user]);
 
-    if (menu.path) {
-      navigate(menu.path);
-    } else {
-      navigate('/procurement-dashboard');
-    }
-  };
-
-  const handleClearSearch = () => {
-    setSearchQuery('');
-    setSelectedCategory('All');
-    if (searchInputRef.current) {
-      searchInputRef.current.focus();
-    }
-  };
+  const activeAnnouncement = ANNOUNCEMENTS[announcementIdx];
+  const AnnouncementIcon = activeAnnouncement.icon;
 
   if (loading) {
     return <HomeSkeleton />;
   }
 
-  // Animation Container Variants
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.05,
-      },
+  const kpiCards = [
+    {
+      label: 'My Request',
+      value: kpiCounts.myRequest,
+      valueClass: isDark ? 'text-white' : 'text-slate-900',
+      iconBg: isDark ? 'bg-blue-950/70 text-blue-400' : 'bg-blue-50 text-blue-600',
+      Icon: ClipboardList,
+      onClick: () => navigate('/create-pr'),
     },
-  };
+    {
+      label: 'Waiting Approval',
+      value: kpiCounts.waitingApproval,
+      valueClass: kpiCounts.waitingApproval > 0 ? 'text-rose-600 dark:text-rose-400' : isDark ? 'text-white' : 'text-slate-900',
+      iconBg: isDark ? 'bg-violet-950/70 text-violet-400' : 'bg-violet-50 text-violet-600',
+      Icon: CheckCircle2,
+      onClick: () => navigate('/create-pr'),
+    },
+    {
+      label: 'In Progress',
+      value: kpiCounts.inProgress,
+      valueClass: isDark ? 'text-white' : 'text-slate-900',
+      iconBg: isDark ? 'bg-indigo-950/70 text-indigo-400' : 'bg-indigo-50 text-indigo-600',
+      Icon: FileText,
+      onClick: () => navigate('/create-pr'),
+    },
+    {
+      label: 'Completed',
+      value: kpiCounts.completed,
+      valueClass: isDark ? 'text-white' : 'text-slate-900',
+      iconBg: isDark ? 'bg-emerald-950/70 text-emerald-400' : 'bg-emerald-50 text-emerald-600',
+      Icon: CheckCircle2,
+      onClick: () => navigate('/create-pr'),
+    },
+  ];
 
   return (
-    <div className="relative w-full min-h-screen">
-      {/* Interactive Ambient Spotlight Background (Linear / Raycast Style) */}
-      <SpotlightBackground isDark={isDark} />
-
-      {/* Main Foreground Container */}
-      <div className="relative z-10 w-full max-w-7xl mx-auto space-y-5 pb-24 sm:pb-8">
-        {/* 1. Futuristic Top Bar */}
-        <motion.header
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
-          className={`relative overflow-hidden p-4 sm:p-5 rounded-3xl border backdrop-blur-2xl transition-all duration-300 ${
-            isDark
-              ? 'bg-slate-900/80 border-slate-800 shadow-[0_12px_32px_rgba(8,11,20,0.65)]'
-              : 'bg-white/95 border-slate-200/90 shadow-md shadow-slate-200/50'
-          }`}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            {/* Logo & Brand Title */}
-            <div className="flex items-center gap-3.5">
-              <div className="relative inline-flex items-center justify-center w-12 h-12 rounded-2xl overflow-hidden shadow-lg shadow-indigo-500/25 flex-shrink-0 bg-white border border-slate-200/90 p-0.5 group">
-                <img
-                  src="/apple-touch-icon.png"
-                  alt="AdyaGo Logo"
-                  className="w-full h-full object-cover rounded-xl transition-transform duration-300 group-hover:scale-110"
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className={`text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    AdyaGo <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-cyan-500">ERP</span>
-                  </h1>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase border ${
-                      isDark
-                        ? 'bg-cyan-950/80 text-cyan-400 border-cyan-500/30'
-                        : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                    }`}
-                  >
-                    ENTERPRISE
-                  </span>
-                </div>
-                <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} flex items-center gap-1.5 mt-0.5`}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Autonomous Manufacturing Portal</span>
-                </p>
-              </div>
-            </div>
-
-            {/* Desktop Controls */}
-            <div className="hidden sm:flex items-center gap-2.5">
-              <ThemeToggle inline={true} />
-
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleSwitchRole}
-                className={`flex items-center gap-1.5 py-2 px-3 text-xs font-mono font-semibold rounded-xl border transition-all cursor-pointer ${
-                  isDark
-                    ? 'text-slate-300 bg-slate-800/80 hover:bg-slate-700 border-slate-700 hover:text-white'
-                    : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border-slate-200'
-                }`}
-                title="Switch Tenant, Role or Org"
+    <div
+      className={`min-h-screen w-full transition-colors duration-300 ${
+        isDark ? 'bg-slate-950 text-slate-100' : 'bg-[#F5F7FB] text-slate-900'
+      }`}
+    >
+      {/* 1. Top Navigation Header */}
+      <header
+        className={`sticky top-0 z-30 border-b backdrop-blur-xl transition-colors ${
+          isDark
+            ? 'bg-slate-900/90 border-slate-800'
+            : 'bg-white/95 border-slate-200/80'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* Search Input with Ctrl+K */}
+          <div className="relative flex-1 max-w-xl">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search menu, request, or document..."
+              className={`w-full pl-10 pr-20 py-2 rounded-xl border text-sm outline-none transition-all ${
+                isDark
+                  ? 'bg-slate-950 border-slate-800 text-white placeholder:text-slate-500 focus:border-blue-500'
+                  : 'bg-slate-50/80 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-500/10'
+              }`}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Clear search"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Switch Role</span>
-              </motion.button>
-
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleLogout}
-                className={`flex items-center gap-1.5 py-2 px-3 text-xs font-mono font-semibold rounded-xl border transition-all cursor-pointer ${
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <span
+                className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
                   isDark
-                    ? 'text-rose-300 bg-rose-950/40 hover:bg-rose-900/60 border-rose-500/40'
-                    : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
-                }`}
-                title="Sign Out from portal"
-              >
-                <LogOut className="w-3.5 h-3.5 text-rose-500" />
-                <span>Sign Out</span>
-              </motion.button>
-            </div>
-          </div>
-        </motion.header>
-
-        {/* 2. Enterprise Active Context Glance Bar (Horizontally scrollable on mobile) */}
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.05, ease: 'easeOut' }}
-          className={`p-3 sm:p-3.5 rounded-2xl border backdrop-blur-xl transition-all duration-300 ${
-            isDark
-              ? 'bg-slate-900/60 border-slate-800/80 shadow-inner'
-              : 'bg-white/80 border-slate-200/80 shadow-sm'
-          }`}
-        >
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth py-0.5">
-            <span
-              className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-1 rounded-lg flex items-center gap-1.5 flex-shrink-0 ${
-                isDark ? 'bg-slate-800/80 text-slate-400' : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              <UserCheck className="w-3 h-3 text-cyan-500" />
-              <span>Context</span>
-            </span>
-
-            {/* Tenant Pill */}
-            <div
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border flex-shrink-0 ${
-                isDark
-                  ? 'bg-slate-950/60 border-slate-800 text-slate-300'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5 text-cyan-500 flex-shrink-0" />
-              <span className="text-[10px] text-slate-500 uppercase">Tenant:</span>
-              <span className="font-bold truncate max-w-[140px] sm:max-w-none">
-                {context?.clientName || 'Adyawinsa'}
-              </span>
-            </div>
-
-            {/* Role Pill */}
-            <div
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border flex-shrink-0 ${
-                isDark
-                  ? 'bg-slate-950/60 border-slate-800 text-indigo-300'
-                  : 'bg-indigo-50/60 border-indigo-200 text-indigo-700'
-              }`}
-            >
-              <Shield className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" />
-              <span className="text-[10px] opacity-75 uppercase">Role:</span>
-              <span className="font-bold truncate max-w-[140px] sm:max-w-none">
-                {context?.roleName || 'User'}
-              </span>
-            </div>
-
-            {/* Org Pill */}
-            <div
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border flex-shrink-0 ${
-                isDark
-                  ? 'bg-slate-950/60 border-slate-800 text-slate-300'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <Network className="w-3.5 h-3.5 text-cyan-500 flex-shrink-0" />
-              <span className="text-[10px] text-slate-500 uppercase">Org:</span>
-              <span className="font-bold truncate max-w-[140px] sm:max-w-none">
-                {context?.orgName || '* (All)'}
-              </span>
-            </div>
-
-            {/* Warehouse Pill */}
-            {context?.warehouseName && context.warehouseName !== '-' && (
-              <div
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border flex-shrink-0 ${
-                  isDark
-                    ? 'bg-slate-950/60 border-slate-800 text-slate-300'
-                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                    ? 'bg-slate-900 border-slate-700 text-slate-400'
+                    : 'bg-white border-slate-200 text-slate-400'
                 }`}
               >
-                <Warehouse className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                <span className="text-[10px] text-slate-500 uppercase">WH:</span>
-                <span className="font-bold truncate max-w-[140px] sm:max-w-none">
-                  {context.warehouseName}
-                </span>
-              </div>
+                Ctrl + K
+              </span>
             )}
           </div>
-        </motion.div>
 
-        {/* 3. Hero Welcome Greeting Banner */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.38, delay: 0.1, ease: 'easeOut' }}
-          className={`relative overflow-hidden p-5 sm:p-7 rounded-3xl border backdrop-blur-2xl transition-all duration-300 ${
-            isDark
-              ? 'bg-gradient-to-br from-slate-900/90 via-slate-900/60 to-slate-950/80 border-slate-800/90 shadow-[0_15px_35px_rgba(8,11,20,0.5)]'
-              : 'bg-gradient-to-br from-white via-indigo-50/20 to-cyan-50/30 border-slate-200/90 shadow-sm'
-          }`}
-        >
-          {/* Subtle Ambient Lighting Mesh */}
-          <div className="absolute right-0 top-0 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
-          <div className="absolute -left-10 bottom-0 w-60 h-60 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
+          {/* Right Header Controls */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle inline={true} />
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                </span>
-                <span className={`text-[11px] font-mono font-bold tracking-wider uppercase ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
-                }`}>
-                  {todayFormatted} • Node Active
-                </span>
-              </div>
+            {/* Notification Bell */}
+            <button
+              type="button"
+              onClick={() => navigate('/create-pr')}
+              title="Notifications"
+              className={`relative p-2 rounded-xl transition-colors cursor-pointer ${
+                isDark
+                  ? 'text-slate-300 hover:bg-slate-800'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Bell className="w-5 h-5" />
+              {unreadNotifCount > 0 && (
+                <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white dark:ring-slate-900" />
+              )}
+            </button>
 
-              <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {greeting},{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 via-cyan-500 to-indigo-400">
-                  {user?.name || user?.username || 'Operator'}
-                </span>
-              </h2>
+            {/* Context Info / Help Popover */}
+            <div className="relative" ref={contextDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setContextInfoOpen((v) => !v)}
+                title="Session Context & Help"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                  isDark
+                    ? 'text-slate-300 hover:bg-slate-800'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <HelpCircle className="w-5 h-5" />
+              </button>
 
-              <p className={`text-xs sm:text-sm ${isDark ? 'text-slate-400' : 'text-slate-600'} max-w-xl leading-relaxed`}>
-                Launch your authorized manufacturing modules below, or use the quick filter to instantly locate transactions.
-              </p>
+              <AnimatePresence>
+                {contextInfoOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    className={`absolute right-0 mt-2 w-72 rounded-2xl border p-4 shadow-xl z-40 space-y-2.5 text-xs ${
+                      isDark
+                        ? 'bg-slate-900 border-slate-800 text-slate-200'
+                        : 'bg-white border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <p className="font-semibold text-sm">Active Session Context</p>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-3.5 h-3.5 text-blue-500" />
+                        <span className="text-slate-400">Tenant:</span>
+                        <span className="font-semibold truncate">{context?.clientName || 'Adyawinsa'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Shield className="w-3.5 h-3.5 text-indigo-500" />
+                        <span className="text-slate-400">Role:</span>
+                        <span className="font-semibold truncate">{context?.roleName || 'User'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Network className="w-3.5 h-3.5 text-cyan-500" />
+                        <span className="text-slate-400">Org:</span>
+                        <span className="font-semibold truncate">{context?.orgName || '* (All)'}</span>
+                      </div>
+                      {context?.warehouseName && context.warehouseName !== '-' && (
+                        <div className="flex items-center gap-2">
+                          <Warehouse className="w-3.5 h-3.5 text-emerald-500" />
+                          <span className="text-slate-400">Warehouse:</span>
+                          <span className="font-semibold truncate">{context.warehouseName}</span>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* User Profile Badge (Right Side) */}
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-3 self-start md:self-auto p-2 sm:p-2.5 rounded-2xl border backdrop-blur-md bg-slate-500/5 border-slate-200/40 dark:border-slate-800/60"
-            >
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-white font-mono font-bold text-sm shadow-md shadow-indigo-500/20 flex-shrink-0">
-                {userInitials}
-              </div>
-              <div className="min-w-0 pr-1">
-                <div className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  {user?.name || user?.username}
-                </div>
-                <div className={`text-[10px] font-mono truncate ${isDark ? 'text-cyan-400' : 'text-indigo-600'}`}>
-                  {user?.email || 'Logged In'}
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </motion.div>
+            <div className={`h-6 w-px hidden sm:block ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`} />
 
-        {/* 4. Instant Search Bar & Controls Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.15, ease: 'easeOut' }}
-          className="space-y-3"
-        >
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            {/* Quick Search Input */}
-            <div className="relative flex-1 max-w-lg">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') setSearchQuery(''); }}
-                placeholder="Filter modules (e.g. Procurement, Approval, Sales)..."
-                className={`w-full pl-10 pr-9 py-2.5 rounded-2xl text-xs sm:text-sm border transition-all duration-200 outline-none ${
-                  isDark
-                    ? 'bg-slate-900/90 border-slate-800 text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20'
-                    : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 shadow-sm'
+            {/* User Profile Dropdown */}
+            <div className="relative" ref={profileDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                className={`flex items-center gap-2.5 pl-1.5 pr-2 py-1 rounded-xl transition-colors cursor-pointer ${
+                  isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
                 }`}
-              />
+              >
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-sm">
+                  {userInitials}
+                </div>
+                <div className="hidden sm:block text-left leading-tight">
+                  <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                    {user?.name || user?.username || 'User'}
+                  </p>
+                  <p className="text-[11px] text-slate-400 truncate max-w-[140px]">
+                    {context?.roleName || 'Portal User'}
+                  </p>
+                </div>
+                <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
+              </button>
+
+              <AnimatePresence>
+                {profileMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    className={`absolute right-0 mt-2 w-52 rounded-2xl border p-1.5 shadow-xl z-40 ${
+                      isDark
+                        ? 'bg-slate-900 border-slate-800'
+                        : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleSwitchRole}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                        isDark
+                          ? 'text-slate-200 hover:bg-slate-800'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <RefreshCw className="w-4 h-4 text-blue-500" />
+                      <span>Switch Role / Context</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                        isDark
+                          ? 'text-rose-400 hover:bg-rose-950/40'
+                          : 'text-rose-600 hover:bg-rose-50'
+                      }`}
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Sign Out</span>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Wrapper */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pb-12">
+        {/* 2. Hero Welcome Banner with Adyawinsa Building Image */}
+        <section className="relative mt-4 rounded-3xl overflow-hidden shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <div className="relative min-h-[195px] sm:min-h-[220px] flex items-center">
+            {/* Building Background Image on Right */}
+            <img
+              src="/images/adyawinsa-hero.jpg"
+              alt="Adyawinsa Building"
+              className="absolute inset-0 w-full h-full object-cover object-right"
+            />
+
+            {/* Soft Left-to-Right Blend Overlay */}
+            <div
+              className={`absolute inset-0 ${
+                isDark
+                  ? 'bg-gradient-to-r from-slate-950 via-slate-950/88 to-slate-950/25'
+                  : 'bg-gradient-to-r from-[#EEF4FF] via-[#EEF4FF]/90 to-transparent'
+              }`}
+            />
+
+            {/* Hero Copy */}
+            <div className="relative z-10 px-6 sm:px-10 py-8 pb-14 max-w-xl">
+              <motion.h1
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+                className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${
+                  isDark ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                Welcome to{' '}
+                <span className="text-blue-600 dark:text-blue-400">AdyaGo</span>
+              </motion.h1>
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.05 }}
+                className={`mt-2 text-sm sm:text-base font-medium ${
+                  isDark ? 'text-slate-300' : 'text-slate-600'
+                }`}
+              >
+                One Platform for People, Process, and Productivity.
+              </motion.p>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. KPI Stat Cards (overlapping bottom of Hero Banner) */}
+        <section className="relative z-20 -mt-9 px-1 sm:px-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            {kpiCards.map((card, idx) => {
+              const Icon = card.Icon;
+              return (
+                <motion.button
+                  key={card.label}
+                  type="button"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: idx * 0.04 }}
+                  onClick={card.onClick}
+                  className={`group flex items-center justify-between gap-3 p-4 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
+                    isDark
+                      ? 'bg-slate-900/95 border-slate-800 hover:border-slate-700 shadow-lg shadow-black/25'
+                      : 'bg-white border-slate-200/80 hover:border-blue-300 shadow-[0_4px_16px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_24px_rgba(37,99,235,0.10)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${card.iconBg}`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                        {card.label}
+                      </p>
+                      <p className={`text-2xl font-bold leading-tight mt-0.5 ${card.valueClass}`}>
+                        {card.value}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 4. Main Menu (from ADW_Web_Portal_Menus) */}
+        <section className="mt-8">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2">
+              <LayoutGrid className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                Main Menu
+              </h2>
+            </div>
+
+            {filteredMenus.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllApps((v) => !v)}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer"
+              >
+                <span>{showAllApps ? 'Show Less' : 'View All Apps'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {error ? (
+            <div
+              className={`rounded-2xl border p-6 text-center text-sm ${
+                isDark
+                  ? 'bg-rose-950/30 border-rose-500/30 text-rose-300'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
+              }`}
+            >
+              {error}
+            </div>
+          ) : displayedMenus.length === 0 ? (
+            <div
+              className={`rounded-2xl border p-8 text-center ${
+                isDark
+                  ? 'bg-slate-900/70 border-slate-800 text-slate-400'
+                  : 'bg-white border-slate-200 text-slate-500'
+              }`}
+            >
+              <SearchX className="w-8 h-8 mx-auto mb-2 opacity-60" />
+              <p className="text-sm font-medium">No matching applications found.</p>
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
-                  title="Clear filter"
+                  className="mt-3 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  Clear Search
                 </button>
               )}
             </div>
-
-            {/* Right Action: View Toggle & Module Count */}
-            <div className="flex items-center justify-between sm:justify-end gap-2.5">
-              <span className={`text-xs font-mono font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {filteredMenus.length} of {menus.length} modules
-              </span>
-
-              {/* View Mode Toggle: Grid vs List */}
-              <div
-                className={`flex items-center p-1 rounded-xl border ${
-                  isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-100 border-slate-200'
-                }`}
-              >
-                <button
-                  onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
-                    viewMode === 'grid'
-                      ? isDark
-                        ? 'bg-cyan-500/20 text-cyan-300 font-bold shadow-sm'
-                        : 'bg-white text-indigo-600 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
-                  }`}
-                  title="Bento Grid View"
-                >
-                  <LayoutGrid className="w-4 h-4" />
-                </button>
-
-                <button
-                  onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
-                    viewMode === 'list'
-                      ? isDark
-                        ? 'bg-cyan-500/20 text-cyan-300 font-bold shadow-sm'
-                        : 'bg-white text-indigo-600 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
-                }`}
-                title="Compact List View"
-              >
-                <ListFilter className="w-4 h-4" />
-              </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Category Filter Pills (if multiple categories available) with animated layout */}
-          {availableCategories.length > 2 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-              {availableCategories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`relative px-3 py-1 rounded-xl text-xs font-mono font-semibold transition-all whitespace-nowrap cursor-pointer border ${
-                    selectedCategory === cat
-                      ? isDark
-                        ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 shadow-sm'
-                        : 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-500/20'
-                      : isDark
-                        ? 'bg-slate-900/60 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-white'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          )}
-        </motion.div>
-
-        {/* 5. Main Content: Animated Module Grid or List */}
-        <section className="space-y-4">
-          {error ? (
-            <div
-              className={`p-8 rounded-3xl border text-center ${
-                isDark ? 'bg-rose-950/20 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700'
-              }`}
-            >
-              <p className="text-sm font-semibold">{error}</p>
-              <button
-                onClick={() => window.location.reload()}
-                className="mt-4 px-4 py-2 text-xs font-mono font-bold rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition"
-              >
-                Retry Loading
-              </button>
-            </div>
-          ) : filteredMenus.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className={`p-12 rounded-3xl border border-dashed text-center ${
-                isDark ? 'border-slate-800 bg-slate-900/40' : 'border-slate-300 bg-white'
-              }`}
-            >
-              <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-slate-500/10 mb-3 text-slate-400">
-                <SearchX className="w-6 h-6" />
-              </div>
-              <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                No matching modules found
-              </h4>
-              <p className={`text-xs mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'} max-w-sm mx-auto`}>
-                No operational modules matched your filter query "{searchQuery}".
-              </p>
-              <button
-                onClick={handleClearSearch}
-                className={`mt-4 px-3.5 py-1.5 text-xs font-mono font-semibold rounded-xl border transition cursor-pointer ${
-                  isDark
-                    ? 'bg-slate-800 text-cyan-400 border-slate-700 hover:bg-slate-700'
-                    : 'bg-slate-100 text-indigo-600 border-slate-200 hover:bg-slate-200'
-                }`}
-              >
-                Clear Filters
-              </button>
-            </motion.div>
-          ) : viewMode === 'list' ? (
-            // Compact List View
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="flex flex-col gap-2.5 sm:gap-3"
-            >
-              <AnimatePresence mode="popLayout">
-                {filteredMenus.map((menu) => (
-                  <ModuleCard
-                    key={menu.id}
-                    menu={menu}
-                    isDark={isDark}
-                    onOpen={handleOpenMenu}
-                    viewMode="list"
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.div>
           ) : (
-            // Modern Bento / App Launcher Grid View
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="grid gap-3.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            >
-              <AnimatePresence mode="popLayout">
-                {filteredMenus.map((menu) => (
-                  <ModuleCard
-                    key={menu.id}
-                    menu={menu}
-                    isDark={isDark}
-                    onOpen={handleOpenMenu}
-                    viewMode="grid"
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {displayedMenus.map((menu, idx) => {
+                const IconComp = resolveIconComponent(menu.icon, menu.name);
+                const theme = MENU_CARD_THEMES[idx % MENU_CARD_THEMES.length];
+                return (
+                  <motion.button
+                    key={menu.id || `${menu.name}-${idx}`}
+                    type="button"
+                    whileHover={{ y: -3 }}
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => handleOpenMenu(menu)}
+                    title={menu.description || menu.name}
+                    className={`group relative overflow-hidden flex items-center text-left gap-4 px-5 py-5 rounded-2xl border transition-all duration-200 cursor-pointer min-h-[118px] ${
+                      isDark
+                        ? `bg-slate-900/90 border-slate-700/80 ${theme.hoverBorderDark} shadow-lg shadow-black/25`
+                        : `bg-white border-slate-200/85 ${theme.hoverBorderLight} shadow-[0_3px_14px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_28px_rgba(37,99,235,0.12)]`
+                    }`}
+                  >
+                    {/* Subtle bottom-right accent wave glow */}
+                    <div
+                      className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${
+                        isDark ? theme.glowDark : theme.glowLight
+                      } opacity-80 group-hover:opacity-100 transition-opacity`}
+                    />
+
+                    {/* Glossy Icon Tile */}
+                    <div
+                      className={`relative z-10 w-14 h-14 rounded-2xl bg-gradient-to-br ${theme.iconTile} shadow-lg flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105`}
+                    >
+                      <IconComp className="w-7 h-7 text-white stroke-[1.75]" />
+                    </div>
+
+                    {/* Title & Description */}
+                    <div className="relative z-10 min-w-0 flex-1">
+                      <h3
+                        className={`text-sm sm:text-[15px] font-bold leading-snug line-clamp-2 ${
+                          isDark ? 'text-white' : 'text-slate-900'
+                        }`}
+                      >
+                        {menu.name}
+                      </h3>
+                      <p
+                        className={`mt-1 text-xs leading-relaxed line-clamp-2 ${
+                          isDark ? 'text-slate-300/85' : 'text-slate-500'
+                        }`}
+                      >
+                        {menu.description || 'Open module workspace and operations'}
+                      </p>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
           )}
         </section>
 
-        {/* 6. Mobile Floating Action Thumb Dock (Fixed at bottom on mobile screens) */}
-        <div className="sm:hidden fixed bottom-3 left-3 right-3 z-50">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`flex items-center justify-between p-2 rounded-2xl border backdrop-blur-2xl shadow-2xl transition-all ${
+        {/* 5. Bottom Two-Column Row: Recent Activities (Top 3) & Announcements */}
+        <section className="mt-7 grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Left: Recent Activities (Strictly 3 Newest) */}
+          <div
+            className={`rounded-2xl border p-5 ${
               isDark
-                ? 'bg-slate-900/95 border-slate-700/80 shadow-[0_10px_40px_rgba(0,0,0,0.8)]'
-                : 'bg-white/95 border-slate-200/90 shadow-[0_10px_30px_rgba(99,102,241,0.15)]'
+                ? 'bg-slate-900/90 border-slate-800'
+                : 'bg-white border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)]'
             }`}
           >
-            {/* Switch Role */}
-            <button
-              onClick={handleSwitchRole}
-              className={`flex items-center gap-1.5 py-2 px-3 text-xs font-mono font-semibold rounded-xl transition ${
-                isDark ? 'text-slate-300 hover:text-white bg-slate-800/80' : 'text-slate-700 hover:text-slate-900 bg-slate-100'
-              }`}
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Role</span>
-            </button>
-
-            {/* Toggle View Mode */}
-            <button
-              onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
-              className={`flex items-center gap-1.5 py-2 px-3 text-xs font-mono font-semibold rounded-xl transition ${
-                isDark ? 'text-cyan-400 bg-cyan-950/40 border border-cyan-500/30' : 'text-indigo-600 bg-indigo-50 border border-indigo-200'
-              }`}
-            >
-              {viewMode === 'grid' ? <ListFilter className="w-3.5 h-3.5" /> : <LayoutGrid className="w-3.5 h-3.5" />}
-              <span className="capitalize">{viewMode === 'grid' ? 'List' : 'Grid'}</span>
-            </button>
-
-            {/* Theme Toggle */}
-            <div className="p-1">
-              <ThemeToggle inline={true} />
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <h2 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  Recent Activities
+                </h2>
+              </div>
+              <span className="text-[11px] font-medium text-slate-400">Latest 3</span>
             </div>
 
-            {/* Sign Out */}
-            <button
-              onClick={handleLogout}
-              className={`flex items-center gap-1.5 py-2 px-3 text-xs font-mono font-semibold rounded-xl transition ${
-                isDark ? 'text-rose-300 bg-rose-950/40' : 'text-rose-700 bg-rose-50'
-              }`}
-            >
-              <LogOut className="w-3.5 h-3.5 text-rose-500" />
-              <span>Exit</span>
-            </button>
-          </motion.div>
-        </div>
-      </div>
+            {recentActivities.length === 0 ? (
+              <div
+                className={`rounded-xl border border-dashed p-8 text-center text-xs ${
+                  isDark
+                    ? 'border-slate-800 text-slate-400'
+                    : 'border-slate-200 text-slate-500'
+                }`}
+              >
+                No recent activities yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {recentActivities.slice(0, 3).map((act) => {
+                  const toneMap = {
+                    blue: isDark
+                      ? 'bg-blue-950/60 text-blue-400'
+                      : 'bg-blue-50 text-blue-600',
+                    amber: isDark
+                      ? 'bg-amber-950/60 text-amber-400'
+                      : 'bg-amber-50 text-amber-600',
+                    emerald: isDark
+                      ? 'bg-emerald-950/60 text-emerald-400'
+                      : 'bg-emerald-50 text-emerald-600',
+                  };
+                  const ActIcon =
+                    act.tone === 'blue'
+                      ? ShoppingCart
+                      : act.tone === 'amber'
+                      ? ClipboardList
+                      : FileText;
+
+                  return (
+                    <button
+                      key={act.id}
+                      type="button"
+                      onClick={() => navigate(act.path || '/create-pr')}
+                      className={`w-full group flex items-center justify-between gap-3 p-3 rounded-xl transition-colors text-left cursor-pointer ${
+                        isDark
+                          ? 'hover:bg-slate-800/80'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                            toneMap[act.tone] || toneMap.blue
+                          }`}
+                        >
+                          <ActIcon className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-semibold truncate ${
+                              isDark ? 'text-slate-100' : 'text-slate-800'
+                            }`}
+                          >
+                            {act.title}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                            {act.status} &middot; {act.timeText}
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Announcements */}
+          <div
+            className={`rounded-2xl border p-5 flex flex-col justify-between ${
+              isDark
+                ? 'bg-slate-900/90 border-slate-800'
+                : 'bg-white border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)]'
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <h2 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    Announcements
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAnnouncementIdx((prev) => (prev + 1) % ANNOUNCEMENTS.length)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 cursor-pointer"
+                >
+                  <span>Next</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeAnnouncement.id}
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.22 }}
+                  className={`relative overflow-hidden rounded-2xl p-5 border ${
+                    isDark
+                      ? 'bg-gradient-to-br from-slate-950 to-blue-950/40 border-slate-800'
+                      : 'bg-gradient-to-br from-[#F4F8FF] to-[#EBF3FF] border-blue-100/80'
+                  }`}
+                >
+                  <div className="flex items-start gap-4">
+                    <div
+                      className={`w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                        isDark
+                          ? 'bg-blue-950/80 text-blue-400 border border-blue-500/20'
+                          : 'bg-white text-blue-600 shadow-sm border border-blue-100'
+                      }`}
+                    >
+                      <AnnouncementIcon className="w-7 h-7 stroke-[1.6]" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3
+                        className={`text-base font-bold ${
+                          isDark ? 'text-white' : 'text-slate-900'
+                        }`}
+                      >
+                        {activeAnnouncement.title}
+                      </h3>
+                      <p
+                        className={`mt-1.5 text-sm leading-relaxed ${
+                          isDark ? 'text-slate-300' : 'text-slate-600'
+                        }`}
+                      >
+                        {activeAnnouncement.body}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Carousel Dots */}
+            <div className="flex items-center justify-center gap-2 mt-4">
+              {ANNOUNCEMENTS.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAnnouncementIdx(idx)}
+                  aria-label={`View announcement ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === announcementIdx
+                      ? 'w-5 bg-blue-600 dark:bg-blue-400'
+                      : 'w-2 bg-slate-300 dark:bg-slate-700 hover:bg-slate-400'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
