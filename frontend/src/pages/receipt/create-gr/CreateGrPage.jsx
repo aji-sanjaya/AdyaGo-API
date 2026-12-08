@@ -314,7 +314,7 @@ export default function CreateGrPage() {
           {stats && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Total Receipts', value: stats.total, Icon: PackageCheck, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60', filterVal: '' },
+                { label: 'Total Receipts (This Month)', value: stats.total, Icon: PackageCheck, color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60', filterVal: '' },
                 { label: 'Draft', value: stats.draft, Icon: FileText, color: 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800', filterVal: 'DR' },
                 { label: 'Completed', value: stats.completed, Icon: CheckCircle2, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60', filterVal: 'CO' },
                 { label: 'Voided / Reversed', value: stats.voided, Icon: XCircle, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60', filterVal: 'VO' },

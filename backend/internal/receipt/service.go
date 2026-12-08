@@ -53,7 +53,12 @@ func (s *Service) GetReceipts(
 			COUNT(CASE WHEN docstatus IN ('CO', 'CL') THEN 1 END) AS completed,
 			COUNT(CASE WHEN docstatus IN ('VO', 'RE') THEN 1 END) AS voided
 		FROM m_inout
-		WHERE isactive = 'Y' AND movementtype = 'V+' AND issotrx = 'N' AND c_doctype_id = 1000014
+		WHERE isactive = 'Y'
+		  AND movementtype = 'V+'
+		  AND issotrx = 'N'
+		  AND c_doctype_id = 1000014
+		  AND movementdate >= DATE_TRUNC('month', CURRENT_DATE)
+		  AND movementdate < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
 	`
 	var statsArgs []interface{}
 	if clientID > 0 {
