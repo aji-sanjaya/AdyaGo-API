@@ -17,22 +17,19 @@ export default function ThemeToggle({ inline = false }) {
       <button
         onClick={toggleTheme}
         type="button"
-        title="Toggle theme mode"
-        aria-label="Toggle theme mode"
-        className={`flex items-center gap-1.5 py-2 px-3 text-xs font-mono font-semibold rounded-xl border transition cursor-pointer ${
+        title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        className={`p-2 rounded-xl transition-colors cursor-pointer flex items-center justify-center ${
           isDark
-            ? 'text-slate-300 bg-slate-800/80 hover:bg-slate-700 border-slate-700 hover:text-white'
-            : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border-slate-200 hover:text-slate-900'
+            ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
         }`}
       >
-        <div className="relative w-3.5 h-3.5 flex items-center justify-center">
-          {isDark ? (
-            <Sun className="w-3.5 h-3.5 text-amber-400 transition-transform duration-300 rotate-0 hover:rotate-90" />
-          ) : (
-            <Moon className="w-3.5 h-3.5 text-indigo-600 transition-transform duration-300 -rotate-12 hover:rotate-0" />
-          )}
-        </div>
-        <span>{isDark ? 'DARK' : 'LIGHT'}</span>
+        {isDark ? (
+          <Sun className="w-5 h-5 text-amber-400 transition-transform duration-300 rotate-0 hover:rotate-90" />
+        ) : (
+          <Moon className="w-5 h-5 text-indigo-600 transition-transform duration-300 -rotate-12 hover:rotate-0" />
+        )}
       </button>
     );
   }

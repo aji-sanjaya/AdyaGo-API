@@ -443,15 +443,17 @@ export default function HomePage() {
         isDark ? 'bg-slate-950 text-slate-100' : 'bg-[#F5F7FB] text-slate-900'
       }`}
     >
-      {/* 1. Top Navigation Header */}
-      <header
-        className={`sticky top-0 z-30 border-b backdrop-blur-xl transition-colors ${
-          isDark
-            ? 'bg-slate-900/90 border-slate-800'
-            : 'bg-white/95 border-slate-200/80'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      {/* Main Content Wrapper (Header + Hero Banner + Content share identical width) */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-12">
+        {/* 1. Top Navigation Header (matched to Hero Banner width) */}
+        <header
+          className={`sticky top-3 z-30 rounded-2xl border backdrop-blur-xl transition-colors shadow-sm ${
+            isDark
+              ? 'bg-slate-900/90 border-slate-800'
+              : 'bg-white/95 border-slate-200/80'
+          }`}
+        >
+          <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Search Input with Ctrl+K */}
           <div className="relative flex-1 max-w-xl">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -633,13 +635,13 @@ export default function HomePage() {
               </AnimatePresence>
             </div>
           </div>
-        </div>
-      </header>
+          </div>
+        </header>
 
-      {/* Main Content Wrapper */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pb-12">
-        {/* 2. Hero Welcome Banner with Adyawinsa Building Image */}
-        <section className="relative mt-4 rounded-3xl overflow-hidden shadow-sm border border-slate-200/70 dark:border-slate-800">
+        {/* Main Content Area */}
+        <main>
+          {/* 2. Hero Welcome Banner with Adyawinsa Building Image */}
+          <section className="relative mt-4 rounded-3xl overflow-hidden shadow-sm border border-slate-200/70 dark:border-slate-800">
           <div className="relative min-h-[195px] sm:min-h-[220px] flex items-center">
             {/* Building Background Image on Right */}
             <img
@@ -1013,7 +1015,8 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
