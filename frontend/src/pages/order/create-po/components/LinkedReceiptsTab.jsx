@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   PackageCheck,
   Search,
@@ -17,10 +18,13 @@ import {
   ChevronUp,
   MapPin,
   Tag,
+  ExternalLink,
 } from 'lucide-react';
 import { orderApi } from '../../../../api/order';
+import { encryptDocumentId } from '../../../../utils/crypto';
 
 export default function LinkedReceiptsTab({ orderId, isDark, onTotalCountChange }) {
+  const navigate = useNavigate();
   const [receipts, setReceipts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -185,10 +189,19 @@ export default function LinkedReceiptsTab({ orderId, isDark, onTotalCountChange 
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold font-mono text-blue-600 dark:text-cyan-400 text-base flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/material-receipts?documentID=${encryptDocumentId(rcpt.m_inout_id)}`);
+                      }}
+                      title="Open Material Receipt Detail"
+                      className="font-semibold font-mono text-blue-600 dark:text-cyan-400 hover:underline text-base flex items-center gap-1.5 cursor-pointer"
+                    >
                       <PackageCheck className="w-4 h-4 text-cyan-500" />
-                      {rcpt.documentno}
-                    </span>
+                      <span>{rcpt.documentno}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
                     {getStatusBadge(rcpt.docstatus, rcpt.docstatus_label)}
                     <span className="text-xs font-mono bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 px-2.5 py-0.5 rounded-full font-medium">
                       {rcpt.lines?.length || 0} line{(rcpt.lines?.length || 0) !== 1 ? 's' : ''}

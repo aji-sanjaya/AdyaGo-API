@@ -4,6 +4,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { orderApi } from '../../../api/order';
 import ModuleLayout from '../../../layouts/ModuleLayout';
+import PageLoader from '../../../components/ui/PageLoader';
 import {
   ArrowLeft,
   RefreshCw,
@@ -104,9 +105,29 @@ function InteractivePoERD({ tables = [], edges = [], selectedTable, onSelectTabl
     };
   };
 
+  const dotPatternStyle = {
+    backgroundImage: isDark
+      ? 'radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px)'
+      : 'radial-gradient(rgba(100, 116, 139, 0.14) 1px, transparent 1px)',
+    backgroundSize: '20px 20px',
+  };
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div
+      className={`rounded-2xl border overflow-hidden transition-colors ${
+        isDark
+          ? 'bg-slate-950/90 border-slate-800/90 shadow-2xl shadow-black/40'
+          : 'bg-slate-50/90 border-slate-200/90 shadow-lg shadow-slate-200/60'
+      }`}
+    >
+      {/* Frosted Glass Legend Header (matching Discussions tab) */}
+      <div
+        className={`px-4 sm:px-5 py-3 border-b backdrop-blur-md flex flex-wrap items-center justify-between gap-2 text-xs ${
+          isDark
+            ? 'bg-slate-900/80 border-slate-800/80'
+            : 'bg-white/85 border-slate-200/80'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
@@ -132,11 +153,8 @@ function InteractivePoERD({ tables = [], edges = [], selectedTable, onSelectTabl
         <span className="text-slate-400">Click any entity card to inspect its columns</span>
       </div>
 
-      <div
-        className={`relative overflow-x-auto rounded-2xl border p-3 ${
-          isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-slate-50/80 border-slate-200'
-        }`}
-      >
+      {/* Dot-Matrix ERD Canvas (matching Discussions tab background) */}
+      <div style={dotPatternStyle} className="relative overflow-x-auto p-3">
         <div className="relative" style={{ width: 1080, height: 700 }}>
           <svg width={1080} height={700} className="absolute inset-0 pointer-events-none">
             {edges.map((edge, idx) => {
@@ -433,7 +451,13 @@ export default function PoReadinessPage() {
       rootMenuId={1000000}
       rootMenuName="Procurement"
     >
-      <div className="w-full min-w-0 max-w-full space-y-5">
+      {loading && !report ? (
+        <PageLoader
+          message="Inspecting Purchase Order Schema & Readiness..."
+          subtext="Authenticating schema, dictionary metadata & live configurations from Enterprise Core Engine"
+        />
+      ) : (
+        <div className="w-full min-w-0 max-w-full space-y-5">
         {/* Header Bar */}
         <div
           className={`rounded-2xl border p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
@@ -655,13 +679,6 @@ export default function PoReadinessPage() {
             </button>
           ))}
         </div>
-
-        {loading && !report && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center">
-            <Loader2 className="w-7 h-7 animate-spin text-blue-600 mx-auto mb-3" />
-            <p className="text-sm font-medium">Inspecting iDempiere PO schema &amp; configurations...</p>
-          </div>
-        )}
 
         {report && activeTab === 'erd' && (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -1044,7 +1061,8 @@ export default function PoReadinessPage() {
             )}
           </div>
         )}
-      </div>
+        </div>
+      )}
     </ModuleLayout>
   );
 }

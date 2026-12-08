@@ -150,7 +150,7 @@ export default function LoginForm({ onSubmit, onLoginSuccess, isLoading, error, 
             className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shadow-lg shadow-indigo-500/20 flex-shrink-0 bg-white border border-slate-200/80 p-0.5 cursor-pointer"
           >
             <img
-              src="/apple-touch-icon.png"
+              src="/apple-touch-icon.png?v=20261208"
               alt="AdyaGo Favicon"
               className="w-full h-full object-cover rounded-xl"
             />

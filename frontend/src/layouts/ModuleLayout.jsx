@@ -351,7 +351,7 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
             >
               <div className="inline-flex items-center justify-center w-10 h-10 rounded-2xl overflow-hidden shadow-md shadow-indigo-500/20 flex-shrink-0 bg-white border border-slate-200/80 p-0.5 group-hover:scale-105 transition-transform">
                 <img
-                  src="/apple-touch-icon.png"
+                  src="/apple-touch-icon.png?v=20261208"
                   alt="AdyaGo Logo"
                   className="w-full h-full object-cover rounded-xl"
                 />

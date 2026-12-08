@@ -58,6 +58,11 @@ function GrIndexDispatcher() {
   return <CreateGrPage />;
 }
 
+function LegacyRouteRedirect({ to }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search || ''}`} replace />;
+}
+
 function AppContent() {
   const { isDark } = useTheme();
   const { isReauthOpen, closeReauthModal, handleReauthSuccess } = useAuth();
@@ -69,6 +74,7 @@ function AppContent() {
     location.pathname.startsWith('/create-pr') ||
     location.pathname.startsWith('/purchase-orders') ||
     location.pathname.startsWith('/create-po') ||
+    location.pathname.startsWith('/material-receipts') ||
     location.pathname.startsWith('/create-gr') ||
     location.pathname.startsWith('/conversation-ai') ||
     location.pathname.startsWith('/ai-office-marketing');
@@ -135,7 +141,7 @@ function AppContent() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/create-pr" element={<Navigate to="/requisitions" replace />} />
+            <Route path="/create-pr" element={<LegacyRouteRedirect to="/requisitions" />} />
             <Route path="/create-pr/new" element={<Navigate to="/requisitions/new" replace />} />
             <Route path="/create-pr/readiness" element={<Navigate to="/requisitions/readiness" replace />} />
             <Route
@@ -162,11 +168,11 @@ function AppContent() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/create-po" element={<Navigate to="/purchase-orders" replace />} />
+            <Route path="/create-po" element={<LegacyRouteRedirect to="/purchase-orders" />} />
             <Route path="/create-po/new" element={<Navigate to="/purchase-orders/new" replace />} />
             <Route path="/create-po/readiness" element={<Navigate to="/purchase-orders/readiness" replace />} />
             <Route
-              path="/create-gr"
+              path="/material-receipts"
               element={
                 <ProtectedRoute>
                   <GrIndexDispatcher />
@@ -174,7 +180,7 @@ function AppContent() {
               }
             />
             <Route
-              path="/create-gr/new"
+              path="/material-receipts/new"
               element={
                 <ProtectedRoute>
                   <CreateReceiptPage key="new" documentIdParam="new" />
@@ -182,13 +188,16 @@ function AppContent() {
               }
             />
             <Route
-              path="/create-gr/readiness"
+              path="/material-receipts/readiness"
               element={
                 <ProtectedRoute>
                   <GrReadinessPage />
                 </ProtectedRoute>
               }
             />
+            <Route path="/create-gr" element={<LegacyRouteRedirect to="/material-receipts" />} />
+            <Route path="/create-gr/new" element={<Navigate to="/material-receipts/new" replace />} />
+            <Route path="/create-gr/readiness" element={<Navigate to="/material-receipts/readiness" replace />} />
             <Route
               path="/conversation-ai"
               element={

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// GRReadinessReport summarizes live iDempiere schema, dictionary, and configuration readiness for /create-gr.
+// GRReadinessReport summarizes live iDempiere schema, dictionary, and configuration readiness for /material-receipts.
 type GRReadinessReport struct {
 	Module         string           `json:"module"`
 	CheckedAt      time.Time        `json:"checked_at"`
@@ -368,7 +368,7 @@ func (s *Service) CheckGRReadiness(clientID int) (*GRReadinessReport, error) {
 	}
 
 	report := &GRReadinessReport{
-		Module:    "Material Receipt (/create-gr)",
+		Module:    "Material Receipt (/material-receipts)",
 		CheckedAt: time.Now(),
 		Tables:    make([]TableCheckDTO, 0, len(specs)),
 		Configs:   make([]ConfigCheckDTO, 0),
@@ -620,7 +620,7 @@ func (s *Service) SyncGRMissingSchema(token string, clientID int) (*GRSyncResult
 	}
 
 	if report.Summary.MissingTables == 0 && report.Summary.MissingColumns == 0 {
-		result.Message = "All required tables and columns for /create-gr are already present and synchronized in iDempiere."
+		result.Message = "All required tables and columns for /material-receipts are already present and synchronized in iDempiere."
 		return result, nil
 	}
 

@@ -623,7 +623,7 @@ export default function CreateReceiptPage({ documentIdParam }) {
           res?.data?.id || res?.data?.M_InOut_ID || res?.data?.m_inout_id || 0
         );
         if (createdId > 0) {
-          navigate(`/create-gr?documentID=${encryptDocumentId(createdId)}`, {
+          navigate(`/material-receipts?documentID=${encryptDocumentId(createdId)}`, {
             replace: true,
           });
         } else {
@@ -715,7 +715,7 @@ export default function CreateReceiptPage({ documentIdParam }) {
       // Reverse (RE) creates a new draft document — navigate to it
       const newId = result?.new_id ?? result?.data?.new_id;
       if (actionCode === 'RE' && newId) {
-        navigate(`/create-gr?documentID=${encryptDocumentId(newId)}`, { replace: true });
+        navigate(`/material-receipts?documentID=${encryptDocumentId(newId)}`, { replace: true });
         return;
       }
 
@@ -746,7 +746,7 @@ export default function CreateReceiptPage({ documentIdParam }) {
     try {
       await receiptApi.deleteReceipt(targetId);
       setShowDeleteDocModal(false);
-      navigate('/create-gr', { replace: true });
+      navigate('/material-receipts', { replace: true });
     } catch (err) {
       setError(
         err?.response?.data?.message || err?.response?.data?.error ||
@@ -949,9 +949,9 @@ export default function CreateReceiptPage({ documentIdParam }) {
       ) : invalidToken ? (
         <InvalidDocumentState
           moduleName="Material Receipt"
-          backUrl="/create-gr"
+          backUrl="/material-receipts"
           backLabel="Back to Material Receipt List"
-          createUrl="/create-gr/new"
+          createUrl="/material-receipts/new"
           createLabel="Create New Receipt"
           rawToken={rawParam}
         />
@@ -998,7 +998,7 @@ export default function CreateReceiptPage({ documentIdParam }) {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 type="button"
-                onClick={() => navigate('/create-gr')}
+                onClick={() => navigate('/material-receipts')}
                 disabled={submitting || processingAction || deletingDoc}
                 title={isNew ? 'Cancel & Back to List' : 'Back to Receipt List'}
                 aria-label="Back to List"

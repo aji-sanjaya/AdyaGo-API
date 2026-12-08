@@ -643,7 +643,7 @@ export default function HomePage() {
           <div className="relative min-h-[195px] sm:min-h-[220px] flex items-center">
             {/* Building Background Image on Right */}
             <img
-              src="/images/adyawinsa-hero.jpg"
+              src="/images/adyawinsa-hero.jpg?v=20261208"
               alt="Adyawinsa Building"
               className="absolute inset-0 w-full h-full object-cover object-right"
             />

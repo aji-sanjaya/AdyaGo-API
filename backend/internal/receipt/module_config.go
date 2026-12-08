@@ -14,7 +14,7 @@ const grModuleConfigRelPath = "config/gr_module_config.json"
 
 var grModuleConfigMu sync.Mutex
 
-// GRModuleStaticConfig holds static, non-database parameters for the /create-gr module.
+// GRModuleStaticConfig holds static, non-database parameters for the /material-receipts module.
 type GRModuleStaticConfig struct {
 	DefaultDocBaseType       string    `json:"default_doc_base_type"`
 	DefaultMovementType      string    `json:"default_movement_type"`

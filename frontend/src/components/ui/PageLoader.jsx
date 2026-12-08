@@ -35,7 +35,7 @@ export default function PageLoader({
         {/* Center Glowing Logo */}
         <div className="absolute w-10 h-10 rounded-2xl overflow-hidden shadow-lg shadow-cyan-500/30 bg-white border border-slate-200/80 p-0.5 flex items-center justify-center">
           <img
-            src="/apple-touch-icon.png"
+            src="/apple-touch-icon.png?v=20261208"
             alt="AdyaGo Logo"
             className="w-full h-full object-cover rounded-xl"
           />

@@ -214,7 +214,7 @@ export default function CreateGrPage() {
 
   const openDocument = (id) => {
     const enc = encryptDocumentId(id);
-    navigate(`/create-gr?documentID=${enc}`);
+    navigate(`/material-receipts?documentID=${enc}`);
   };
 
   const handlePrintReceipt = async (id) => {
@@ -282,7 +282,7 @@ export default function CreateGrPage() {
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.96 }}
                   type="button"
-                  onClick={() => navigate('/create-gr/readiness')}
+                  onClick={() => navigate('/material-receipts/readiness')}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                     isDark
                       ? 'bg-indigo-950/60 border-indigo-500/40 text-indigo-300 hover:bg-indigo-900/60'
@@ -437,7 +437,7 @@ export default function CreateGrPage() {
 
                   <button
                     type="button"
-                    onClick={() => navigate('/create-gr/new')}
+                    onClick={() => navigate('/material-receipts/new')}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white shadow-sm transition-all cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
