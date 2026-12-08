@@ -1,0 +1,14 @@
+{
+  "default_doc_base_type": "MMR",
+  "default_movement_type": "V+",
+  "default_page_limit": 10,
+  "max_attachment_size_mb": 10,
+  "require_purchase_order": true,
+  "require_cost_center": false,
+  "allow_partial_receipt": true,
+  "allow_reverse_completed": false,
+  "pdf_signature_col2_fallback": "Checked By",
+  "pdf_signature_col3_fallback": "Approved By",
+  "workflow_process_value": "Process_InOut",
+  "updated_at": "2026-12-08T08:10:42.650301Z"
+}

@@ -19,6 +19,9 @@ import PrReadinessPage from './pages/requisition/readiness/PrReadinessPage';
 import CreatePoPage from './pages/order/create-po/CreatePoPage';
 import CreatePurchaseOrderPage from './pages/order/create-po/CreatePurchaseOrderPage';
 import PoReadinessPage from './pages/order/readiness/PoReadinessPage';
+import CreateGrPage from './pages/receipt/create-gr/CreateGrPage';
+import CreateReceiptPage from './pages/receipt/create-gr/CreateReceiptPage';
+import GrReadinessPage from './pages/receipt/readiness/GrReadinessPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
@@ -44,6 +47,17 @@ function PoIndexDispatcher() {
   return <CreatePoPage />;
 }
 
+function GrIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <CreateReceiptPage key={docId} documentIdParam={docId} />;
+  }
+
+  return <CreateGrPage />;
+}
+
 function AppContent() {
   const { isDark } = useTheme();
   const { isReauthOpen, closeReauthModal, handleReauthSuccess } = useAuth();
@@ -55,6 +69,7 @@ function AppContent() {
     location.pathname.startsWith('/create-pr') ||
     location.pathname.startsWith('/purchase-orders') ||
     location.pathname.startsWith('/create-po') ||
+    location.pathname.startsWith('/create-gr') ||
     location.pathname.startsWith('/conversation-ai') ||
     location.pathname.startsWith('/ai-office-marketing');
 
@@ -150,6 +165,30 @@ function AppContent() {
             <Route path="/create-po" element={<Navigate to="/purchase-orders" replace />} />
             <Route path="/create-po/new" element={<Navigate to="/purchase-orders/new" replace />} />
             <Route path="/create-po/readiness" element={<Navigate to="/purchase-orders/readiness" replace />} />
+            <Route
+              path="/create-gr"
+              element={
+                <ProtectedRoute>
+                  <GrIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/create-gr/new"
+              element={
+                <ProtectedRoute>
+                  <CreateReceiptPage key="new" documentIdParam="new" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/create-gr/readiness"
+              element={
+                <ProtectedRoute>
+                  <GrReadinessPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/conversation-ai"
               element={

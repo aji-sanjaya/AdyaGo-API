@@ -19,6 +19,7 @@ import (
 	"factoryhub-go/internal/menu"
 	"factoryhub-go/internal/notification"
 	"factoryhub-go/internal/order"
+	"factoryhub-go/internal/receipt"
 	"factoryhub-go/internal/requisition"
 	"factoryhub-go/internal/security"
 
@@ -65,6 +66,10 @@ func main() {
 	// Initialize Purchase Order (Create PO) module
 	orderService := order.NewService(dbInstance, idempiereClient, cfg)
 	orderHandler := order.NewHandler(orderService)
+
+	// Initialize Material Receipt (Create GR) module
+	receiptService := receipt.NewService(dbInstance, idempiereClient)
+	receiptHandler := receipt.NewHandler(receiptService)
 
 	// Initialize Notification module
 	notifService := notification.NewService(dbInstance)
@@ -118,6 +123,7 @@ func main() {
 		dashHandler.RegisterRoutes(protected)
 		reqHandler.RegisterRoutes(protected)
 		orderHandler.RegisterRoutes(protected)
+		receiptHandler.RegisterRoutes(protected)
 		notifHandler.RegisterRoutes(protected)
 		aiHandler.RegisterRoutes(protected)
 		aiOfficeHandler.RegisterRoutes(protected)

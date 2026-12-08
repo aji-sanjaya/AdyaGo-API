@@ -398,7 +398,7 @@ func (s *Service) GetMasterOptions(clientID, orgID int, roleID int) (*MasterOpti
 		FROM c_bpartner
 		WHERE isactive = 'Y' AND isvendor = 'Y' AND ad_client_id = ?
 		ORDER BY name
-		LIMIT 200
+		LIMIT 1000
 	`
 	_ = s.db.DB.Raw(vendorQuery, clientID).Scan(&resp.Vendors).Error
 
@@ -1840,7 +1840,7 @@ type ChatEntryItem struct {
 	CharacterData   string               `json:"characterdata" gorm:"column:characterdata"`
 	UserName        string               `json:"user_name" gorm:"column:user_name"`
 	UserDescription string               `json:"user_description" gorm:"column:user_description"`
-	Attachments     []ChatAttachmentItem `json:"attachments"`
+	Attachments     []ChatAttachmentItem `json:"attachments" gorm:"-"`
 }
 
 func (s *Service) GetChat(orderID int) ([]ChatEntryItem, error) {
@@ -1939,7 +1939,6 @@ func (s *Service) SendChatMessage(token string, orderID int, clientID, userID in
 			"AD_Table_ID":  259,
 			"Record_ID":    orderID,
 			"Description":  "Discussion for Purchase Order " + docNo,
-			"Confidential": "A",
 		}
 		res, err := s.idempiereClient.PostModel(token, "cm_chat", chatPayload)
 		if err != nil {
