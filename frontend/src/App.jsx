@@ -22,6 +22,9 @@ import PoReadinessPage from './pages/order/readiness/PoReadinessPage';
 import CreateGrPage from './pages/receipt/create-gr/CreateGrPage';
 import CreateReceiptPage from './pages/receipt/create-gr/CreateReceiptPage';
 import GrReadinessPage from './pages/receipt/readiness/GrReadinessPage';
+import ApInvoiceListPage from './pages/ap-invoice/ApInvoiceListPage';
+import ApInvoiceDetailPage from './pages/ap-invoice/ApInvoiceDetailPage';
+import ApReadinessPage from './pages/ap-invoice/readiness/ApReadinessPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
@@ -58,6 +61,17 @@ function GrIndexDispatcher() {
   return <CreateGrPage />;
 }
 
+function ApInvoiceIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <ApInvoiceDetailPage key={docId} />;
+  }
+
+  return <ApInvoiceListPage />;
+}
+
 function LegacyRouteRedirect({ to }) {
   const { search } = useLocation();
   return <Navigate to={`${to}${search || ''}`} replace />;
@@ -76,6 +90,7 @@ function AppContent() {
     location.pathname.startsWith('/create-po') ||
     location.pathname.startsWith('/material-receipts') ||
     location.pathname.startsWith('/create-gr') ||
+    location.pathname.startsWith('/ap-invoice') ||
     location.pathname.startsWith('/conversation-ai') ||
     location.pathname.startsWith('/ai-office-marketing');
 
@@ -198,6 +213,30 @@ function AppContent() {
             <Route path="/create-gr" element={<LegacyRouteRedirect to="/material-receipts" />} />
             <Route path="/create-gr/new" element={<Navigate to="/material-receipts/new" replace />} />
             <Route path="/create-gr/readiness" element={<Navigate to="/material-receipts/readiness" replace />} />
+            <Route
+              path="/ap-invoice"
+              element={
+                <ProtectedRoute>
+                  <ApInvoiceIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ap-invoice/new"
+              element={
+                <ProtectedRoute>
+                  <ApInvoiceDetailPage key="new" isNew />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ap-invoice/readiness"
+              element={
+                <ProtectedRoute>
+                  <ApReadinessPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/conversation-ai"
               element={

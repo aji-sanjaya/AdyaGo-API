@@ -12,6 +12,7 @@ import (
 	"factoryhub-go/config"
 	"factoryhub-go/internal/ai"
 	"factoryhub-go/internal/aioffice"
+	"factoryhub-go/internal/apinvoice"
 	"factoryhub-go/internal/auth"
 	"factoryhub-go/internal/dashboard"
 	"factoryhub-go/internal/database"
@@ -71,6 +72,10 @@ func main() {
 	receiptService := receipt.NewService(dbInstance, idempiereClient)
 	receiptHandler := receipt.NewHandler(receiptService)
 
+	// Initialize AP Invoice module
+	apInvoiceService := apinvoice.NewService(dbInstance, idempiereClient)
+	apInvoiceHandler := apinvoice.NewHandler(apInvoiceService)
+
 	// Initialize Notification module
 	notifService := notification.NewService(dbInstance)
 	notifHandler := notification.NewHandler(notifService)
@@ -124,6 +129,7 @@ func main() {
 		reqHandler.RegisterRoutes(protected)
 		orderHandler.RegisterRoutes(protected)
 		receiptHandler.RegisterRoutes(protected)
+		apInvoiceHandler.RegisterRoutes(protected)
 		notifHandler.RegisterRoutes(protected)
 		aiHandler.RegisterRoutes(protected)
 		aiOfficeHandler.RegisterRoutes(protected)

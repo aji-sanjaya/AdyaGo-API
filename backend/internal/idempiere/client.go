@@ -145,6 +145,34 @@ func (c *Client) PostModel(token string, modelPath string, payload interface{}) 
 	return result, nil
 }
 
+func (c *Client) PostProcess(token string, processSlug string, payload interface{}) (map[string]interface{}, error) {
+	cleanSlug := strings.TrimPrefix(strings.TrimPrefix(processSlug, "/"), "processes/")
+	cleanSlug = strings.TrimPrefix(cleanSlug, "/")
+	url := fmt.Sprintf("%s/processes/%s", c.baseURL, cleanSlug)
+
+	var result map[string]interface{}
+	req := c.client.R().
+		SetHeader("Content-Type", "application/json").
+		SetHeader("Accept", "application/json").
+		SetBody(payload).
+		SetResult(&result)
+
+	if token != "" {
+		req.SetHeader("Authorization", "Bearer "+token)
+	}
+
+	resp, err := req.Post(url)
+	if err != nil {
+		return nil, fmt.Errorf("iDempiere process POST error: %w", err)
+	}
+
+	if resp.StatusCode() >= 400 {
+		return nil, fmt.Errorf("iDempiere process API error (%d): %s", resp.StatusCode(), resp.String())
+	}
+
+	return result, nil
+}
+
 func (c *Client) PutModel(token string, modelPath string, id int, payload interface{}) (map[string]interface{}, error) {
 	url := fmt.Sprintf("%s/models/%s/%d", c.baseURL, modelPath, id)
 

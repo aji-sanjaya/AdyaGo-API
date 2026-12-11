@@ -1,0 +1,14 @@
+{
+  "default_doc_base_type": "API",
+  "default_page_limit": 10,
+  "max_attachment_size_mb": 10,
+  "default_withholding_rate": 2,
+  "require_receipt_link": false,
+  "allow_manual_lines": true,
+  "auto_generate_withholding": true,
+  "allow_reverse_completed": true,
+  "pdf_signature_col2_fallback": "Checked By",
+  "pdf_signature_col3_fallback": "Approved By",
+  "workflow_process_value": "Process_Invoice",
+  "updated_at": "2026-12-10T10:29:13.807262Z"
+}
