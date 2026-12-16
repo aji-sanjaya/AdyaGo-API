@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { dashboardApi, getCachedSidebarMenus } from '../api/dashboard';
@@ -277,10 +278,10 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
   const [openSubmenus, setOpenSubmenus] = useState({});
 
   const toggleSubmenu = (groupId) => {
-    setOpenSubmenus((prev) => ({
-      ...prev,
-      [groupId]: !prev[groupId],
-    }));
+    setOpenSubmenus((prev) => {
+      const willOpen = !prev[groupId];
+      return willOpen ? { [groupId]: true } : {};
+    });
   };
 
   const isSubmenuOpen = (groupId) => {
@@ -439,7 +440,7 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
 
                         {/* ARROW: Only rendered on submenus that HAVE children */}
                         <ChevronDown
-                          className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${
+                          className={`w-4 h-4 flex-shrink-0 transition-transform duration-300 ease-out ${
                             isOpen
                               ? 'rotate-180 text-cyan-400'
                               : 'text-slate-400 group-hover:text-slate-200'
@@ -448,50 +449,61 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
                       </button>
 
                       {/* Submenu Children Items (Level Terbawah) */}
-                      {isOpen && (
-                        <div className="mt-1 space-y-1 ml-4 pl-3 transition-all duration-200">
-                          {group.items.map((child) => {
-                            const cur = '/' + location.pathname.replace(/^\/+/, '');
-                            const target = '/' + (child.path || '').replace(/^\/+/, '');
-                            const isChildActive =
-                              cur === target || (target !== '/' && cur.startsWith(target + '/'));
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            key={`submenu-${group.group_id}`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-1 space-y-1 ml-4 pl-3 py-0.5">
+                              {group.items.map((child) => {
+                                const cur = '/' + location.pathname.replace(/^\/+/, '');
+                                const target = '/' + (child.path || '').replace(/^\/+/, '');
+                                const isChildActive =
+                                  cur === target || (target !== '/' && cur.startsWith(target + '/'));
 
-                            return (
-                              <NavLink
-                                key={child.id}
-                                to={child.path}
-                                onClick={() => setMobileMenuOpen(false)}
-                                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition group cursor-pointer ${
-                                  isChildActive
-                                    ? isDark
-                                      ? 'bg-gradient-to-r from-indigo-600/30 to-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold shadow-sm'
-                                      : 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold'
-                                    : isDark
-                                    ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                }`}
-                              >
-                                {/* Active / Inactive bullet indicator or explicit child icon */}
-                                {child.icon && child.icon !== 'layout-dashboard' ? (
-                                  <div className="flex-shrink-0 opacity-80 group-hover:opacity-100">
-                                    {renderMenuIcon(child.icon, child.name, 'w-3.5 h-3.5')}
-                                  </div>
-                                ) : (
-                                  <span
-                                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-all ${
+                                return (
+                                  <NavLink
+                                    key={child.id}
+                                    to={child.path}
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition group cursor-pointer ${
                                       isChildActive
-                                        ? 'bg-cyan-400 ring-2 ring-cyan-500/30'
-                                        : 'bg-slate-600 group-hover:bg-slate-400'
+                                        ? isDark
+                                          ? 'bg-gradient-to-r from-indigo-600/30 to-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold shadow-sm'
+                                          : 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold'
+                                        : isDark
+                                        ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                     }`}
-                                  />
-                                )}
-                                <span className="truncate">{child.name}</span>
-                                {/* NOTE: NO right arrow (ChevronRight) for children / level terbawah */}
-                              </NavLink>
-                            );
-                          })}
-                        </div>
-                      )}
+                                  >
+                                    {/* Active / Inactive bullet indicator or explicit child icon */}
+                                    {child.icon && child.icon !== 'layout-dashboard' ? (
+                                      <div className="flex-shrink-0 opacity-80 group-hover:opacity-100">
+                                        {renderMenuIcon(child.icon, child.name, 'w-3.5 h-3.5')}
+                                      </div>
+                                    ) : (
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-all ${
+                                          isChildActive
+                                            ? 'bg-cyan-400 ring-2 ring-cyan-500/30'
+                                            : 'bg-slate-600 group-hover:bg-slate-400'
+                                        }`}
+                                      />
+                                    )}
+                                    <span className="truncate">{child.name}</span>
+                                    {/* NOTE: NO right arrow (ChevronRight) for children / level terbawah */}
+                                  </NavLink>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 }
