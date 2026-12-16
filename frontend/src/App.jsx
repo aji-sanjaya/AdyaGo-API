@@ -25,8 +25,25 @@ import GrReadinessPage from './pages/receipt/readiness/GrReadinessPage';
 import ApInvoiceListPage from './pages/ap-invoice/ApInvoiceListPage';
 import ApInvoiceDetailPage from './pages/ap-invoice/ApInvoiceDetailPage';
 import ApReadinessPage from './pages/ap-invoice/readiness/ApReadinessPage';
+import ApPaymentListPage from './pages/ap-payment/ApPaymentListPage';
+import ApPaymentDetailPage from './pages/ap-payment/ApPaymentDetailPage';
+import ApPaymentReadinessPage from './pages/ap-payment/readiness/ApPaymentReadinessPage';
+import ProcurementReportPage from './pages/procurement-report/ProcurementReportPage';
+import PurchaseOrderReportPage from './pages/purchase-order-report/PurchaseOrderReportPage';
+import MaterialReceiptReportPage from './pages/material-receipt-report/MaterialReceiptReportPage';
+import AgingApReportPage from './pages/aging-ap-report/AgingApReportPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
+
+function ApPaymentIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <ApPaymentDetailPage key={docId} />;
+  }
+  return <ApPaymentListPage />;
+}
 
 function RequisitionIndexDispatcher() {
   const [searchParams] = useSearchParams();
@@ -91,6 +108,11 @@ function AppContent() {
     location.pathname.startsWith('/material-receipts') ||
     location.pathname.startsWith('/create-gr') ||
     location.pathname.startsWith('/ap-invoice') ||
+    location.pathname.startsWith('/ap-payment') ||
+    location.pathname.startsWith('/procurement-report') ||
+    location.pathname.startsWith('/purchase-order-report') ||
+    location.pathname.startsWith('/material-receipt-reports') ||
+    location.pathname.startsWith('/aging-ap-invoice-report') ||
     location.pathname.startsWith('/conversation-ai') ||
     location.pathname.startsWith('/ai-office-marketing');
 
@@ -234,6 +256,62 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <ApReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ap-payment"
+              element={
+                <ProtectedRoute>
+                  <ApPaymentIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ap-payment/new"
+              element={
+                <ProtectedRoute>
+                  <ApPaymentDetailPage key="new" isCreate />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ap-payment/readiness"
+              element={
+                <ProtectedRoute>
+                  <ApPaymentReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/procurement-report"
+              element={
+                <ProtectedRoute>
+                  <ProcurementReportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/purchase-order-report"
+              element={
+                <ProtectedRoute>
+                  <PurchaseOrderReportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/material-receipt-reports"
+              element={
+                <ProtectedRoute>
+                  <MaterialReceiptReportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/aging-ap-invoice-report"
+              element={
+                <ProtectedRoute>
+                  <AgingApReportPage />
                 </ProtectedRoute>
               }
             />

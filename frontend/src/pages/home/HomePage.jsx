@@ -7,6 +7,7 @@ import ThemeToggle from '../../components/ThemeToggle';
 import { authApi } from '../../api/auth';
 import { requisitionApi } from '../../api/requisition';
 import { notificationApi } from '../../api/notification';
+import { dashboardApi } from '../../api/dashboard';
 import { resolveIconComponent } from '../../utils/iconResolver';
 import HomeSkeleton from './components/HomeSkeleton';
 import {
@@ -306,43 +307,54 @@ export default function HomePage() {
       });
 
       setUnreadNotifCount(notifList.length);
-
-      // Build top 3 newest Recent Activities from requisitions (fallback to notifications)
-      const sortedReqs = [...reqList].sort((a, b) => {
-        const ta = new Date(a.updated || a.created || a.datedoc || 0).getTime();
-        const tb = new Date(b.updated || b.created || b.datedoc || 0).getTime();
-        return tb - ta;
-      });
-
-      if (sortedReqs.length > 0) {
-        const top3 = sortedReqs.slice(0, 3).map((r, idx) => ({
-          id: r.id || r.m_requisition_id || `req-${idx}`,
-          title: `Purchase Request ${r.documentno || r.document_no || `#${r.id || idx + 1}`}`,
-          status: mapDocStatusLabel(r.docstatus || r.doc_status),
-          timeText: formatRelativeTime(r.updated || r.created || r.datedoc),
-          path: '/requisitions',
-          tone: idx === 0 ? 'blue' : idx === 1 ? 'amber' : 'emerald',
-        }));
-        setRecentActivities(top3);
-      } else if (notifList.length > 0) {
-        const top3 = notifList.slice(0, 3).map((n, idx) => ({
-          id: n.id || `notif-${idx}`,
-          title: n.title || n.documentno || n.message || 'Activity Update',
-          status: n.status || n.type || 'Updated',
-          timeText: formatRelativeTime(n.created || n.updated || n.timestamp),
-          path: n.path || '/requisitions',
-          tone: idx === 0 ? 'blue' : idx === 1 ? 'amber' : 'emerald',
-        }));
-        setRecentActivities(top3);
-      } else {
-        setRecentActivities([]);
-      }
     });
 
     return () => {
       isMounted = false;
     };
   }, [clientId, orgId, user?.id, user?.username]);
+
+  // Fetch top 3 newest Recent Activities from AD_ChangeLog for logged-in user
+  useEffect(() => {
+    let isMounted = true;
+    const uid = user?.id || session?.userId || session?.user_id;
+    dashboardApi
+      .getRecentActivities(uid ? { user_id: uid } : {})
+      .then((actRes) => {
+        if (!isMounted) return;
+        const logs = actRes?.data || [];
+        const tablePathMap = {
+          M_Requisition: '/requisitions',
+          M_RequisitionLine: '/requisitions',
+          C_Order: '/purchase-orders',
+          C_OrderLine: '/purchase-orders',
+          M_InOut: '/material-receipts',
+          M_InOutLine: '/material-receipts',
+          C_Invoice: '/ap-invoice',
+          C_InvoiceLine: '/ap-invoice',
+          C_Payment: '/ap-payment',
+          C_PaymentAllocate: '/ap-payment',
+        };
+        const eventLabelMap = { I: 'Created', U: 'Updated', D: 'Deleted' };
+        const top3 = logs.slice(0, 3).map((log, idx) => ({
+          id: log.id || `log-${idx}`,
+          title: `${log.table_display || log.table_name}${log.column_name ? ` — ${log.column_name}` : ''}`,
+          status: eventLabelMap[log.event_type] || 'Updated',
+          timeText: formatRelativeTime(log.created),
+          path: tablePathMap[log.table_name] || '/home',
+          tone: log.event_type === 'I' ? 'emerald' : log.event_type === 'D' ? 'amber' : 'blue',
+        }));
+        setRecentActivities(top3);
+      })
+      .catch((err) => {
+        console.error('Failed to load recent activities:', err);
+        if (isMounted) setRecentActivities([]);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, session?.userId, session?.user_id]);
 
   // Filtered menus from ADW_Web_Portal_Menus
   const filteredMenus = useMemo(() => {

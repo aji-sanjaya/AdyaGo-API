@@ -36,6 +36,8 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		gr.GET("/:id", h.GetReceiptDetail)
 		gr.GET("/:id/lines", h.GetReceiptLines)
 		gr.GET("/:id/counts", h.GetReceiptCounts)
+		gr.GET("/:id/journals", h.GetJournals)
+		gr.POST("/:id/repost", h.RepostReceipt)
 		gr.GET("/:id/orders", h.GetLinkedOrders)
 		gr.POST("", h.CreateReceipt)
 		gr.PUT("/:id", h.UpdateReceipt)
@@ -621,4 +623,32 @@ func (h *Handler) SaveGRModuleConfig(c *gin.Context) {
 		"message": "Static Material Receipt module parameters saved successfully.",
 		"data":    res,
 	})
+}
+
+func (h *Handler) GetJournals(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid receipt ID"})
+		return
+	}
+	items, err := h.service.GetJournals(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+func (h *Handler) RepostReceipt(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid receipt ID"})
+		return
+	}
+	clientID := c.GetInt("client_id")
+	if err := h.service.RepostReceipt(bearerToken(c), clientID, id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Material Receipt re-posted successfully"})
 }

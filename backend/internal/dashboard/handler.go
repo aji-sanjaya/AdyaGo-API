@@ -22,6 +22,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		dashGroup.GET("/sales", h.GetSalesDashboard)
 		dashGroup.GET("/delivery", h.GetDeliveryDashboard)
 		dashGroup.GET("/warehouse", h.GetWarehouseDashboard)
+		dashGroup.GET("/recent-activities", h.GetRecentActivities)
 	}
 }
 
@@ -101,3 +102,24 @@ func (h *Handler) GetProcurementDashboard(c *gin.Context) {
 	})
 }
 
+
+func (h *Handler) GetRecentActivities(c *gin.Context) {
+	clientID := c.GetInt("client_id")
+	userID := c.GetInt("user_id")
+	if userID <= 0 {
+		userID, _ = strconv.Atoi(c.Query("user_id"))
+	}
+
+	items, err := h.service.GetRecentUserActivities(clientID, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data":    items,
+	})
+}

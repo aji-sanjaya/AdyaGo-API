@@ -84,6 +84,8 @@ func (s *Service) GetInvoiceCounts(invoiceID int) (*InvoiceCounts, error) {
 		WHERE il.c_invoice_id = ? AND il.isactive = 'Y'
 	`, invoiceID).Scan(&counts.Receipts)
 
+	_ = s.db.DB.Raw(`SELECT COUNT(*) FROM fact_acct WHERE ad_table_id = 318 AND record_id = ?`, invoiceID).Scan(&counts.Journals)
+
 	if atts, err := s.GetAttachments(invoiceID); err == nil {
 		counts.Attachments = len(atts)
 	}
@@ -576,4 +578,47 @@ func (s *Service) GetChangeLogs(invoiceID int) ([]map[string]interface{}, error)
 		})
 	}
 	return results, nil
+}
+
+func (s *Service) GetJournals(invoiceID int) ([]JournalItem, error) {
+	items := make([]JournalItem, 0)
+	err := s.db.DB.Raw(`
+		SELECT
+			fa.fact_acct_id,
+			COALESCE(ev.value, '') AS account_value,
+			COALESCE(ev.name, '') AS account_name,
+			COALESCE(fa.description, '') AS description,
+			COALESCE(fa.amtsourcedr, 0) AS amt_source_dr,
+			COALESCE(fa.amtsourcecr, 0) AS amt_source_cr,
+			COALESCE(fa.amtacctdr, 0) AS amt_acct_dr,
+			COALESCE(fa.amtacctcr, 0) AS amt_acct_cr
+		FROM fact_acct fa
+		JOIN c_elementvalue ev ON ev.c_elementvalue_id = fa.account_id
+		WHERE fa.ad_table_id = 318 AND fa.record_id = ?
+		ORDER BY fa.fact_acct_id ASC
+	`, invoiceID).Scan(&items).Error
+	if err != nil {
+		return items, err
+	}
+	return items, nil
+}
+
+func (s *Service) RepostInvoice(token string, clientID, invoiceID int) error {
+	var dateAcct string
+	_ = s.db.DB.Raw(`SELECT COALESCE(TO_CHAR(dateacct, 'YYYY-MM-DD'), TO_CHAR(dateinvoiced, 'YYYY-MM-DD'), '') FROM c_invoice WHERE c_invoice_id = ?`, invoiceID).Scan(&dateAcct)
+
+	payload := map[string]interface{}{
+		"AD_Client_ID":  clientID,
+		"AD_Table_ID":   318,
+		"DeletePosting": true,
+	}
+	if dateAcct != "" {
+		payload["DateAcct"] = dateAcct
+		payload["DateAcct_To"] = dateAcct
+	}
+	_, err := s.idempiereClient.PostProcess(token, "fact_acct_reset", payload)
+	if err != nil {
+		return fmt.Errorf("failed to re-post AP Invoice: %w", err)
+	}
+	return nil
 }

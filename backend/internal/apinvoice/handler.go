@@ -33,6 +33,8 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		ap.GET("/chat/attachments/:chatentry_id/:filename", h.GetChatAttachment)
 		ap.GET("/:id", h.GetInvoiceDetail)
 		ap.GET("/:id/counts", h.GetInvoiceCounts)
+		ap.GET("/:id/journals", h.GetJournals)
+		ap.POST("/:id/repost", h.RepostInvoice)
 		ap.GET("/:id/orders", h.GetLinkedOrders)
 		ap.GET("/:id/receipts", h.GetLinkedReceipts)
 		ap.POST("", h.CreateInvoice)
@@ -559,4 +561,32 @@ func (h *Handler) GetChangeLogs(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": items})
+}
+
+func (h *Handler) GetJournals(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid invoice ID"})
+		return
+	}
+	items, err := h.service.GetJournals(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": items})
+}
+
+func (h *Handler) RepostInvoice(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid invoice ID"})
+		return
+	}
+	clientID := c.GetInt("client_id")
+	if err := h.service.RepostInvoice(bearerToken(c), clientID, id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "AP Invoice re-posted successfully"})
 }

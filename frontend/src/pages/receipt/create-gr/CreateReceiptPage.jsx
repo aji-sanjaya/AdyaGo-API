@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import api from '../../../api/client';
 import { receiptApi } from '../../../api/receipt';
+import { PaymentJournalsTab } from '../../ap-payment/components/ApPaymentTabs';
 import { decryptDocumentId, encryptDocumentId } from '../../../utils/crypto';
 import { getCustomSelectStyles } from '../../../components/ui/selectStyles';
 import CustomDatePicker from '../../../components/ui/CustomDatePicker';
@@ -53,6 +54,7 @@ import {
   Lock,
   ChevronLeft,
   ChevronRight,
+  BookOpen,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -1189,6 +1191,23 @@ export default function CreateReceiptPage({ documentIdParam }) {
 
                 <button
                   type="button"
+                  onClick={() => !isNew && handleTabChange('journals')}
+                  disabled={isNew}
+                  title="Journals"
+                  className={`whitespace-nowrap py-3.5 px-1 border-b-2 text-xs font-mono font-semibold flex items-center gap-1.5 sm:gap-2 transition-colors ${
+                    isNew
+                      ? 'border-transparent text-slate-500 cursor-not-allowed opacity-50'
+                      : activeTab === 'journals'
+                      ? 'border-cyan-400 text-cyan-400 cursor-pointer'
+                      : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 flex-shrink-0" />
+                  <span className="hidden sm:inline">Journals</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => !isNew && handleTabChange('attachments')}
                   disabled={isNew}
                   title="Attachments"
@@ -2202,6 +2221,15 @@ export default function CreateReceiptPage({ documentIdParam }) {
             )}
 
             {/* TAB CONTENT: ATTACHMENTS */}
+            {!tabLoading && activeTab === 'journals' && !isNew && (
+              <PaymentJournalsTab
+                paymentId={targetId}
+                isDark={isDark}
+                fetchJournals={receiptApi.getJournals}
+                onRepost={receiptApi.repostReceipt}
+              />
+            )}
+
             {!tabLoading && activeTab === 'attachments' && !isNew && (
               <div className="p-6 sm:p-8 space-y-4">
                 <div

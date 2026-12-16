@@ -169,6 +169,16 @@ export const receiptApi = {
     return res.data;
   },
 
+  getJournals: async (id) => {
+    const res = await api.get(`/receipts/${id}/journals`);
+    return res.data;
+  },
+
+  repostReceipt: async (id) => {
+    const res = await api.post(`/receipts/${id}/repost`);
+    return res.data;
+  },
+
   getAuthorizers: async (id) => {
     const res = await api.get(`/receipts/${id}/authorizers`);
     return res.data;

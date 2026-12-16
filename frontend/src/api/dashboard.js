@@ -71,5 +71,10 @@ export const dashboardApi = {
 
     sidebarMenuPromises.set(cacheKey, fetchPromise);
     return fetchPromise;
+  },
+
+  getRecentActivities: async (params = {}) => {
+    const response = await api.get('/dashboard/recent-activities', { params });
+    return response.data;
   }
 };

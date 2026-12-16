@@ -129,6 +129,7 @@ export default function OrderChatTab({
   isDark,
   onTokenExpired,
   onChatCountChange,
+  chatApi = orderApi,
 }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -178,7 +179,7 @@ export default function OrderChatTab({
     setLoading(true);
     setErrorBanner(null);
     try {
-      const res = await orderApi.getChat(orderId);
+      const res = await chatApi.getChat(orderId);
       if (res && res.data) {
         setMessages(res.data);
         if (typeof onChatCountChange === 'function') {
@@ -411,7 +412,7 @@ export default function OrderChatTab({
     setErrorBanner(null);
 
     try {
-      await orderApi.sendChatMessage(
+      await chatApi.sendChatMessage(
         orderId,
         text,
         selectedImage,
@@ -848,7 +849,7 @@ export default function OrderChatTab({
                 const renderedAttachments = (entry.attachments || []).map(
                   (att, attIdx) => ({
                     key: `${attIdx}-${att.name}`,
-                    url: orderApi.getChatAttachmentUrl(entryId, att.name),
+                    url: chatApi.getChatAttachmentUrl(entryId, att.name),
                     name: att.name,
                   })
                 );

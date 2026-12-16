@@ -6,6 +6,9 @@ import Select from 'react-select';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { apInvoiceApi } from '../../api/apInvoice';
+import { idempiereConfig } from '../../config/idempiere';
+import OrderChatTab from '../order/create-po/components/OrderChatTab';
+import { PaymentJournalsTab } from '../ap-payment/components/ApPaymentTabs';
 import { decryptDocumentId, encryptDocumentId } from '../../utils/crypto';
 import ModuleLayout from '../../layouts/ModuleLayout';
 import PageLoader from '../../components/ui/PageLoader';
@@ -50,6 +53,7 @@ import {
   Tag,
   ChevronLeft,
   ChevronRight,
+  BookOpen,
 } from 'lucide-react';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -150,6 +154,7 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
   const [processing, setProcessing] = useState(false);
   const [deletingDoc, setDeletingDoc] = useState(false);
   const [showDocActionModal, setShowDocActionModal] = useState(false);
+  const [actionPendingConfirm, setActionPendingConfirm] = useState(null);
   const [showDeleteDocModal, setShowDeleteDocModal] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [error, setError] = useState(null);
@@ -928,6 +933,28 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
                 {!isCreateMode && counts.receipts > 0 && (
                   <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
                     {counts.receipts}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => !isCreateMode && handleTabChange('journals')}
+                disabled={isCreateMode}
+                title="Journals"
+                className={`whitespace-nowrap py-3.5 px-1 border-b-2 text-xs font-mono font-semibold flex items-center gap-1.5 sm:gap-2 transition-colors ${
+                  isCreateMode
+                    ? 'border-transparent text-slate-500 cursor-not-allowed opacity-50'
+                    : activeTab === 'journals'
+                      ? 'border-cyan-400 text-cyan-400 cursor-pointer'
+                      : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
+                }`}
+              >
+                <BookOpen className="w-4 h-4 flex-shrink-0" />
+                <span className="hidden sm:inline">Journals</span>
+                {!isCreateMode && counts.journals > 0 && (
+                  <span className="px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+                    {counts.journals}
                   </span>
                 )}
               </button>
@@ -2135,6 +2162,16 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
             <ApInvoiceReceiptsTab receipts={linkedReceipts} loading={receiptsLoading} isDark={isDark} />
           )}
 
+          {/* TAB: Journals */}
+          {activeTab === 'journals' && !isCreateMode && (
+            <PaymentJournalsTab
+              paymentId={invoiceId}
+              isDark={isDark}
+              fetchJournals={apInvoiceApi.getJournals}
+              onRepost={apInvoiceApi.repostInvoice}
+            />
+          )}
+
           {/* TAB 4: Attachments */}
           {activeTab === 'attachments' && !isCreateMode && (
             <ApInvoiceAttachmentsTab
@@ -2150,17 +2187,34 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
             />
           )}
 
-          {/* TAB 5: Discussion */}
+          {/* TAB 5: Discussion (unified OrderChatTab) */}
           {activeTab === 'chat' && !isCreateMode && (
-            <ApInvoiceDiscussionTab
-              messages={chatMessages}
-              loading={chatLoading}
-              sending={chatSending}
-              onSend={handleSendChat}
-              onRefresh={() => loadTabData('chat')}
-              currentUserId={session?.userId || session?.user_id}
-              documentNo={header?.document_no || ''}
+            <OrderChatTab
+              orderId={invoiceId}
+              displayDocNo={header?.document_no || ''}
+              isReadOnly={false}
+              session={session}
               isDark={isDark}
+              onChatCountChange={(n) => setCounts((c) => ({ ...c, chat: n }))}
+              chatApi={{
+                getChat: async (id) => {
+                  const res = await apInvoiceApi.getChat(id);
+                  const list = (res?.data || []).map((m) => ({
+                    ...m,
+                    cm_chatentry_id: m.cm_chatentry_id ?? m.id,
+                    characterdata: m.characterdata ?? m.message ?? '',
+                    createdby: m.createdby ?? m.created_by,
+                  }));
+                  return { data: list };
+                },
+                sendChatMessage: (id, message, image) => apInvoiceApi.sendChatMessage(id, message, image),
+                getChatAttachmentUrl: (entryId, filename) => {
+                  const tok = session?.token || '';
+                  return `${idempiereConfig.api.baseUrl}/ap-invoices/chat/attachments/${entryId}/${encodeURIComponent(filename)}${
+                    tok ? `?token=${encodeURIComponent(tok)}` : ''
+                  }`;
+                },
+              }}
             />
           )}
 
@@ -2176,81 +2230,154 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
         </div>
       </motion.div>
 
-      {/* Document Action Modal (Portal Full-Screen Backdrop) */}
+      {/* Document Action Modal (matching /material-receipts 2-step confirmation UX) */}
       {showDocActionModal &&
         createPortal(
-          <div className="fixed inset-0 z-[100] w-screen h-screen bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className={`w-full max-w-md rounded-2xl sm:rounded-3xl border overflow-hidden shadow-2xl ${isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
-              <div className={`p-5 border-b flex items-center justify-between ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+          <div
+            className="fixed inset-0 top-0 left-0 z-[100] w-screen h-screen bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => {
+              if (!processing) {
+                setShowDocActionModal(false);
+                setActionPendingConfirm(null);
+              }
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-md rounded-2xl border overflow-hidden shadow-2xl font-mono ${
+                isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+              }`}
+            >
+              <div className={`px-5 py-3.5 border-b flex items-center justify-between ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-500 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
                     <Settings className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold">Document Action</h3>
-                    <p className="text-[11px] font-mono text-slate-400">{displayDocNo} • {header?.doc_status_name}</p>
+                    <h3 className={`text-xs font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>Document Action</h3>
+                    <span className="text-[10px] text-slate-400">
+                      Doc: {displayDocNo} • Status: {header?.doc_status_name}
+                    </span>
                   </div>
                 </div>
-                <button type="button" onClick={() => setShowDocActionModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={() => {
+                    setShowDocActionModal(false);
+                    setActionPendingConfirm(null);
+                  }}
+                  className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer transition disabled:opacity-50"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="p-5 space-y-2.5">
-                {isDraft && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={processing}
-                      onClick={() => handleProcess('CO', 'Complete')}
-                      className="w-full p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 flex items-center justify-between text-xs font-mono font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <span className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Complete Document (CO)</span>
-                      </span>
-                      {processing && <Loader2 className="w-4 h-4 animate-spin" />}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={processing}
-                      onClick={() => handleProcess('VO', 'Void')}
-                      className="w-full p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 flex items-center justify-between text-xs font-mono font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <span className="flex items-center gap-2">
-                        <XCircle className="w-4 h-4" />
-                        <span>Void Document (VO)</span>
-                      </span>
-                    </button>
-                  </>
+              <div className="p-4">
+                {actionPendingConfirm ? (() => {
+                  const cfg = {
+                    CO: { label: 'Complete', desc: `Complete AP Invoice ${displayDocNo} and generate withholding tax if applicable.`, badge: 'bg-emerald-500/15 text-emerald-500', btn: 'bg-emerald-600 hover:bg-emerald-700', Icon: CheckCircle2 },
+                    VO: { label: 'Void', desc: `Void draft AP Invoice ${displayDocNo}. This action cannot be undone.`, badge: 'bg-rose-500/15 text-rose-500', btn: 'bg-rose-600 hover:bg-rose-700', Icon: XCircle },
+                    RC: { label: 'Reverse - Correct', desc: `Reverse completed AP Invoice ${displayDocNo} and create a reversal document.`, badge: 'bg-amber-500/15 text-amber-500', btn: 'bg-amber-600 hover:bg-amber-700', Icon: RotateCcw },
+                  }[actionPendingConfirm];
+                  const ConfirmIcon = cfg?.Icon || CheckCircle2;
+                  return (
+                    <div className="space-y-4 py-1">
+                      <div className="text-center space-y-2">
+                        <div className={`w-12 h-12 mx-auto rounded-xl flex items-center justify-center ${cfg?.badge}`}>
+                          <ConfirmIcon className="w-6 h-6" />
+                        </div>
+                        <h4 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          Confirm {cfg?.label}?
+                        </h4>
+                        <p className="text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
+                          {cfg?.desc}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          disabled={processing}
+                          onClick={() => setActionPendingConfirm(null)}
+                          className={`flex-1 py-2.5 px-4 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                            isDark
+                              ? 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          Back
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processing}
+                          onClick={async () => {
+                            await handleProcess(actionPendingConfirm, cfg?.label || actionPendingConfirm);
+                            setActionPendingConfirm(null);
+                          }}
+                          className={`flex-1 py-2.5 px-4 rounded-xl text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5 ${cfg?.btn}`}
+                        >
+                          {processing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          <span>{processing ? 'Processing...' : `Yes, ${cfg?.label}`}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })() : (
+                  <div className="space-y-2.5">
+                    {isDraft && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setActionPendingConfirm('CO')}
+                          className="w-full p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 flex items-center justify-between text-xs font-bold transition cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5 text-left">
+                            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                            <span>
+                              <span className="block">Complete Document (CO)</span>
+                              <span className="block text-[10px] font-normal opacity-80">Process and complete this AP Invoice</span>
+                            </span>
+                          </span>
+                          <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActionPendingConfirm('VO')}
+                          className="w-full p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 flex items-center justify-between text-xs font-bold transition cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5 text-left">
+                            <XCircle className="w-4 h-4 flex-shrink-0" />
+                            <span>
+                              <span className="block">Void Document (VO)</span>
+                              <span className="block text-[10px] font-normal opacity-80">Void this draft AP Invoice</span>
+                            </span>
+                          </span>
+                          <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
+                        </button>
+                      </>
+                    )}
+                    {isCompleted && (
+                      <button
+                        type="button"
+                        onClick={() => setActionPendingConfirm('RC')}
+                        className="w-full p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 flex items-center justify-between text-xs font-bold transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5 text-left">
+                          <RotateCcw className="w-4 h-4 flex-shrink-0" />
+                          <span>
+                            <span className="block">Reverse - Correct (RC)</span>
+                            <span className="block text-[10px] font-normal opacity-80">Reverse this completed AP Invoice</span>
+                          </span>
+                        </span>
+                        <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
+                      </button>
+                    )}
+                    {!isDraft && !isCompleted && (
+                      <p className="text-xs text-center text-slate-400 py-4">
+                        No document actions available for status {header?.doc_status_name}.
+                      </p>
+                    )}
+                  </div>
                 )}
-                {isCompleted && (
-                  <button
-                    type="button"
-                    disabled={processing}
-                    onClick={() => handleProcess('RC', 'Reverse')}
-                    className="w-full p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 flex items-center justify-between text-xs font-mono font-bold transition cursor-pointer disabled:opacity-50"
-                  >
-                    <span className="flex items-center gap-2">
-                      <RotateCcw className="w-4 h-4" />
-                      <span>Reverse - Correct (RC)</span>
-                    </span>
-                    {processing && <Loader2 className="w-4 h-4 animate-spin" />}
-                  </button>
-                )}
-                {!isDraft && !isCompleted && (
-                  <p className="text-xs font-mono text-slate-400 text-center py-4">
-                    No document actions available for status {header?.doc_status_name}.
-                  </p>
-                )}
-              </div>
-              <div className={`px-5 py-3 border-t flex justify-end ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-                <button
-                  type="button"
-                  onClick={() => setShowDocActionModal(false)}
-                  className="px-4 py-2 rounded-xl border text-xs font-mono font-semibold cursor-pointer"
-                >
-                  Close
-                </button>
               </div>
             </div>
           </div>,

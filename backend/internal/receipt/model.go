@@ -143,9 +143,21 @@ type OpenPOLineItem struct {
 type ReceiptCounts struct {
 	Lines       int `json:"lines"`
 	Orders      int `json:"orders"`
+	Journals    int `json:"journals"`
 	Attachments int `json:"attachments"`
 	Chats       int `json:"chats"`
 	ChangeLogs  int `json:"change_logs"`
+}
+
+type JournalItem struct {
+	FactAcctID   int64   `json:"fact_acct_id" gorm:"column:fact_acct_id"`
+	AccountValue string  `json:"account_value" gorm:"column:account_value"`
+	AccountName  string  `json:"account_name" gorm:"column:account_name"`
+	Description  string  `json:"description" gorm:"column:description"`
+	AmtSourceDr  float64 `json:"amt_source_dr" gorm:"column:amt_source_dr"`
+	AmtSourceCr  float64 `json:"amt_source_cr" gorm:"column:amt_source_cr"`
+	AmtAcctDr    float64 `json:"amt_acct_dr" gorm:"column:amt_acct_dr"`
+	AmtAcctCr    float64 `json:"amt_acct_cr" gorm:"column:amt_acct_cr"`
 }
 
 type LinkedOrderLineItem struct {

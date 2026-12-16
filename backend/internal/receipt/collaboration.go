@@ -857,3 +857,46 @@ func (s *Service) GetReceiptAuthorizers(inoutID int) ([]ReceiptAuthorizerStatus,
 
 	return list, nil
 }
+
+func (s *Service) GetJournals(inoutID int) ([]JournalItem, error) {
+	items := make([]JournalItem, 0)
+	err := s.db.DB.Raw(`
+		SELECT
+			fa.fact_acct_id,
+			COALESCE(ev.value, '') AS account_value,
+			COALESCE(ev.name, '') AS account_name,
+			COALESCE(fa.description, '') AS description,
+			COALESCE(fa.amtsourcedr, 0) AS amt_source_dr,
+			COALESCE(fa.amtsourcecr, 0) AS amt_source_cr,
+			COALESCE(fa.amtacctdr, 0) AS amt_acct_dr,
+			COALESCE(fa.amtacctcr, 0) AS amt_acct_cr
+		FROM fact_acct fa
+		JOIN c_elementvalue ev ON ev.c_elementvalue_id = fa.account_id
+		WHERE fa.ad_table_id = 319 AND fa.record_id = ?
+		ORDER BY fa.fact_acct_id ASC
+	`, inoutID).Scan(&items).Error
+	if err != nil {
+		return items, err
+	}
+	return items, nil
+}
+
+func (s *Service) RepostReceipt(token string, clientID, inoutID int) error {
+	var dateAcct string
+	_ = s.db.DB.Raw(`SELECT COALESCE(TO_CHAR(dateacct, 'YYYY-MM-DD'), TO_CHAR(movementdate, 'YYYY-MM-DD'), '') FROM m_inout WHERE m_inout_id = ?`, inoutID).Scan(&dateAcct)
+
+	payload := map[string]interface{}{
+		"AD_Client_ID":  clientID,
+		"AD_Table_ID":   319,
+		"DeletePosting": true,
+	}
+	if dateAcct != "" {
+		payload["DateAcct"] = dateAcct
+		payload["DateAcct_To"] = dateAcct
+	}
+	_, err := s.idempiereClient.PostProcess(token, "fact_acct_reset", payload)
+	if err != nil {
+		return fmt.Errorf("failed to re-post Material Receipt: %w", err)
+	}
+	return nil
+}

@@ -122,6 +122,16 @@ export const apInvoiceApi = {
     return res.data;
   },
 
+  getJournals: async (id) => {
+    const res = await api.get(`/ap-invoices/${id}/journals`);
+    return res.data;
+  },
+
+  repostInvoice: async (id) => {
+    const res = await api.post(`/ap-invoices/${id}/repost`);
+    return res.data;
+  },
+
   getReadiness: async (params = {}) => {
     const res = await api.get('/ap-invoices/readiness', { params });
     return res.data;

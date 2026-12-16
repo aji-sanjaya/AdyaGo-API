@@ -28,17 +28,15 @@ export default function ConfirmDeleteModal({
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-      {/* Backdrop with Blur */}
-      <div
-        className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm transition-opacity animate-fadeIn"
-        onClick={() => !loading && onClose?.()}
-      />
-
+    <div
+      className="fixed inset-0 top-0 left-0 w-screen h-screen z-[99999] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+      onClick={() => !loading && onClose?.()}
+    >
       {/* Modal Dialog Box */}
       <div
         role="dialog"
         aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
         className={`relative w-full max-w-md rounded-2xl sm:rounded-3xl border shadow-2xl p-6 sm:p-7 overflow-hidden transition-all transform animate-fadeIn font-mono ${
           isDark
             ? 'bg-slate-900 border-slate-800 text-slate-100 shadow-rose-950/30'

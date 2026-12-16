@@ -287,27 +287,22 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
     if (openSubmenus[groupId] !== undefined) {
       return openSubmenus[groupId];
     }
-    return true; // Expanded by default so user immediately sees active links
+    return false;
   };
 
-  // Auto-expand any group that contains the active route on mount or location change
+  // Auto-expand only the group that contains the active route, collapse others
   useEffect(() => {
     if (!groupsToRender || groupsToRender.length === 0) return;
 
-    setOpenSubmenus((prev) => {
-      const next = { ...prev };
+    setOpenSubmenus(() => {
+      const next = {};
       groupsToRender.forEach((group) => {
         const hasActive = group.items?.some((child) => {
           const cur = '/' + location.pathname.replace(/^\/+/, '');
           const target = '/' + (child.path || '').replace(/^\/+/, '');
           return cur === target || (target !== '/' && cur.startsWith(target + '/'));
         });
-
-        if (hasActive) {
-          next[group.group_id] = true;
-        } else if (next[group.group_id] === undefined) {
-          next[group.group_id] = true;
-        }
+        next[group.group_id] = Boolean(hasActive);
       });
       return next;
     });
@@ -454,11 +449,7 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
 
                       {/* Submenu Children Items (Level Terbawah) */}
                       {isOpen && (
-                        <div
-                          className={`mt-1 space-y-1 ml-4 pl-3 border-l transition-all duration-200 ${
-                            isDark ? 'border-slate-800/80' : 'border-slate-200'
-                          }`}
-                        >
+                        <div className="mt-1 space-y-1 ml-4 pl-3 transition-all duration-200">
                           {group.items.map((child) => {
                             const cur = '/' + location.pathname.replace(/^\/+/, '');
                             const target = '/' + (child.path || '').replace(/^\/+/, '');

@@ -13,6 +13,11 @@ import (
 	"factoryhub-go/internal/ai"
 	"factoryhub-go/internal/aioffice"
 	"factoryhub-go/internal/apinvoice"
+	"factoryhub-go/internal/appayment"
+	"factoryhub-go/internal/procurementreport"
+	"factoryhub-go/internal/poreport"
+	"factoryhub-go/internal/receiptreport"
+	"factoryhub-go/internal/agingap"
 	"factoryhub-go/internal/auth"
 	"factoryhub-go/internal/dashboard"
 	"factoryhub-go/internal/database"
@@ -76,6 +81,26 @@ func main() {
 	apInvoiceService := apinvoice.NewService(dbInstance, idempiereClient)
 	apInvoiceHandler := apinvoice.NewHandler(apInvoiceService)
 
+	// Initialize AP Payment module
+	apPaymentService := appayment.NewService(dbInstance, idempiereClient)
+	apPaymentHandler := appayment.NewHandler(apPaymentService)
+
+	// Initialize Procurement Report module
+	procReportService := procurementreport.NewService(dbInstance)
+	procReportHandler := procurementreport.NewHandler(procReportService)
+
+	// Initialize Purchase Order Report module
+	poReportService := poreport.NewService(dbInstance)
+	poReportHandler := poreport.NewHandler(poReportService)
+
+	// Initialize Material Receipt Report module
+	receiptReportService := receiptreport.NewService(dbInstance)
+	receiptReportHandler := receiptreport.NewHandler(receiptReportService)
+
+	// Initialize Aging AP Invoice Report module
+	agingAPService := agingap.NewService(dbInstance)
+	agingAPHandler := agingap.NewHandler(agingAPService)
+
 	// Initialize Notification module
 	notifService := notification.NewService(dbInstance)
 	notifHandler := notification.NewHandler(notifService)
@@ -130,6 +155,11 @@ func main() {
 		orderHandler.RegisterRoutes(protected)
 		receiptHandler.RegisterRoutes(protected)
 		apInvoiceHandler.RegisterRoutes(protected)
+		apPaymentHandler.RegisterRoutes(protected)
+		procReportHandler.RegisterRoutes(protected)
+		poReportHandler.RegisterRoutes(protected)
+		receiptReportHandler.RegisterRoutes(protected)
+		agingAPHandler.RegisterRoutes(protected)
 		notifHandler.RegisterRoutes(protected)
 		aiHandler.RegisterRoutes(protected)
 		aiOfficeHandler.RegisterRoutes(protected)

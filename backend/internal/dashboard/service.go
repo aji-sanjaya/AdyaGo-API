@@ -673,3 +673,44 @@ func (s *Service) GetWarehouseDashboard(clientID int, orgID int) (*WarehouseDash
 	return data, nil
 }
 
+
+type UserActivityLog struct {
+	ID           int64  `json:"id" gorm:"column:ad_changelog_id"`
+	TableName    string `json:"table_name" gorm:"column:tablename"`
+	TableDisplay string `json:"table_display" gorm:"column:table_display"`
+	ColumnName   string `json:"column_name" gorm:"column:column_name"`
+	EventType    string `json:"event_type" gorm:"column:eventchangelog"`
+	RecordID     int64  `json:"record_id" gorm:"column:record_id"`
+	OldValue     string `json:"old_value" gorm:"column:oldvalue"`
+	NewValue     string `json:"new_value" gorm:"column:newvalue"`
+	Created      string `json:"created" gorm:"column:created"`
+}
+
+func (s *Service) GetRecentUserActivities(clientID, userID int) ([]UserActivityLog, error) {
+	items := make([]UserActivityLog, 0)
+	if userID <= 0 {
+		return items, nil
+	}
+	err := s.db.DB.Raw(`
+		SELECT
+			cl.ad_changelog_id,
+			COALESCE(t.tablename, '') AS tablename,
+			COALESCE(t.name, t.tablename, 'Document') AS table_display,
+			COALESCE(col.name, col.columnname, '') AS column_name,
+			COALESCE(cl.eventchangelog, 'U') AS eventchangelog,
+			COALESCE(cl.record_id, 0) AS record_id,
+			COALESCE(cl.oldvalue, '') AS oldvalue,
+			COALESCE(cl.newvalue, '') AS newvalue,
+			COALESCE(TO_CHAR(cl.created, 'YYYY-MM-DD HH24:MI:SS'), '') AS created
+		FROM ad_changelog cl
+		LEFT JOIN ad_table t ON t.ad_table_id = cl.ad_table_id
+		LEFT JOIN ad_column col ON col.ad_column_id = cl.ad_column_id
+		WHERE cl.createdby = ?
+		ORDER BY cl.ad_changelog_id DESC
+		LIMIT 3
+	`, userID).Scan(&items).Error
+	if err != nil {
+		return items, err
+	}
+	return items, nil
+}

@@ -225,6 +225,24 @@ func (c *Client) DeleteModel(token string, modelPath string, id int) error {
 	return c.DeleteEndpoint(token, fmt.Sprintf("models/%s/%d", modelPath, id))
 }
 
+func (c *Client) GetRawEndpoint(token string, endpoint string) ([]byte, string, error) {
+	url := fmt.Sprintf("%s/%s", strings.TrimRight(c.baseURL, "/"), strings.TrimLeft(endpoint, "/"))
+	resp, err := c.client.R().
+		SetAuthToken(token).
+		Get(url)
+	if err != nil {
+		return nil, "", err
+	}
+	if resp.IsError() {
+		return nil, "", fmt.Errorf("iDempiere API error (%d): %s", resp.StatusCode(), string(resp.Body()))
+	}
+	ct := resp.Header().Get("Content-Type")
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	return resp.Body(), ct, nil
+}
+
 // ValidateToken verifies token validity against iDempiere REST API.
 func (c *Client) ValidateToken(token string, userID int) error {
 	if token == "" {
