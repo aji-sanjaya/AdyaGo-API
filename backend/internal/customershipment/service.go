@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/url"
 	"strings"
@@ -1266,13 +1267,255 @@ func (s *Service) DeleteShipmentLine(token string, lineID int) error {
 func (s *Service) ProcessShipment(token string, shipmentID int, docAction string) (map[string]interface{}, error) {
 	action := strings.ToUpper(strings.TrimSpace(docAction))
 	switch action {
-	case "CO", "VO", "RC", "CL":
+	case "CO", "VO", "RC", "CL", "RE":
 	default:
 		return nil, fmt.Errorf("invalid document action: %s", docAction)
+	}
+	if action == "RE" {
+		return s.reverseShipment(token, shipmentID)
 	}
 	return s.idempiereClient.PutModel(token, "m_inout", shipmentID, map[string]interface{}{
 		"doc-action": action,
 	})
+}
+
+// reverseShipment implements the custom Reverse / Re-Activate workflow:
+// 1. Void the original completed shipment via iDempiere REST (reversing stock)
+// 2. Copy header + lines into a new Draft shipment
+// 3. Swap DocumentNo so the new draft keeps the original number
+func (s *Service) reverseShipment(token string, id int) (map[string]interface{}, error) {
+	var (
+		origID              int
+		documentNo          string
+		docStatus           string
+		adClientID          int
+		adOrgID             int
+		mWarehouseID        int
+		cDocTypeID          int
+		movementDate        sql.NullTime
+		dateAcct            sql.NullTime
+		movementType        sql.NullString
+		isSOTrx             sql.NullString
+		cBPartnerID         int
+		cBPartnerLocationID int
+		description         sql.NullString
+		salesRepID          sql.NullInt64
+		poReference         sql.NullString
+		doReference         sql.NullString
+		cOrderID            sql.NullInt64
+		deliveryViaRule     sql.NullString
+		freightCostRule     sql.NullString
+		mShipperID          sql.NullInt64
+		adwTmsTnkbID        sql.NullInt64
+		movementDateRev     sql.NullTime
+		planTime            sql.NullTime
+	)
+
+	err := s.db.QueryRow(`
+		SELECT
+			m_inout_id, COALESCE(documentno, ''), COALESCE(docstatus, ''),
+			ad_client_id, ad_org_id, m_warehouse_id, c_doctype_id,
+			movementdate, dateacct, movementtype, issotrx,
+			c_bpartner_id, c_bpartner_location_id,
+			description, salesrep_id, poreference, doreference,
+			c_order_id, deliveryviarule, freightcostrule,
+			m_shipper_id, adw_tms_tnkb_id, movementdaterev, plantime
+		FROM m_inout
+		WHERE m_inout_id = $1
+	`, id).Scan(
+		&origID, &documentNo, &docStatus,
+		&adClientID, &adOrgID, &mWarehouseID, &cDocTypeID,
+		&movementDate, &dateAcct, &movementType, &isSOTrx,
+		&cBPartnerID, &cBPartnerLocationID,
+		&description, &salesRepID, &poReference, &doReference,
+		&cOrderID, &deliveryViaRule, &freightCostRule,
+		&mShipperID, &adwTmsTnkbID, &movementDateRev, &planTime,
+	)
+	if err == sql.ErrNoRows || origID == 0 {
+		return nil, fmt.Errorf("customer shipment not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to load customer shipment: %w", err)
+	}
+	if docStatus != "CO" {
+		return nil, fmt.Errorf("reverse / re-activate can only be performed on a Completed document (current status: %s)", docStatus)
+	}
+
+	// Guard: reject if a live (non-voided) AR invoice already links to this shipment
+	var invoiceCount int
+	_ = s.db.QueryRow(`
+		SELECT COUNT(*) FROM c_invoiceline il
+		JOIN c_invoice i ON i.c_invoice_id = il.c_invoice_id
+		WHERE il.m_inoutline_id IN (
+			SELECT m_inoutline_id FROM m_inoutline WHERE m_inout_id = $1
+		)
+		AND i.docstatus NOT IN ('VO','RE')
+	`, id).Scan(&invoiceCount)
+	if invoiceCount > 0 {
+		return nil, fmt.Errorf("cannot reverse: linked invoices already exist for this customer shipment")
+	}
+
+	// STEP 1: Void original via iDempiere REST so inventory/stock reversal is handled properly
+	_, _ = s.idempiereClient.PutModel(token, "m_inout", id, map[string]interface{}{
+		"doc-action": "VO",
+	})
+
+	var voidedStatus string
+	_ = s.db.QueryRow(`SELECT COALESCE(docstatus, '') FROM m_inout WHERE m_inout_id = $1`, id).Scan(&voidedStatus)
+	if voidedStatus != "VO" && voidedStatus != "RE" {
+		return nil, fmt.Errorf("void did not complete: document status is still '%s'", voidedStatus)
+	}
+
+	// Delete iDempiere auto-reversal document if created
+	var autoReversalID sql.NullInt64
+	_ = s.db.QueryRow(`SELECT reversal_id FROM m_inout WHERE m_inout_id = $1`, id).Scan(&autoReversalID)
+	if autoReversalID.Valid && autoReversalID.Int64 > 0 {
+		log.Printf("[reverseShipment] deleting iDempiere auto-reversal document %d", autoReversalID.Int64)
+		if delErr := s.idempiereClient.DeleteModel(token, "m_inout", int(autoReversalID.Int64)); delErr != nil {
+			log.Printf("[reverseShipment] warning: could not delete auto-reversal %d: %v", autoReversalID.Int64, delErr)
+		}
+	}
+
+	// STEP 2: Load active lines from original
+	type lineRow struct {
+		ADClientID   int
+		ADOrgID      int
+		Line         int
+		MLocatorID   int
+		MProductID   int
+		CUOMID       int
+		MovementQty  float64
+		QtyEntered   float64
+		Description  string
+		COrderLineID int
+	}
+	rows, err := s.db.Query(`
+		SELECT
+			ad_client_id, ad_org_id, line, COALESCE(m_locator_id, 0), COALESCE(m_product_id, 0),
+			COALESCE(c_uom_id, 0), COALESCE(movementqty, 0), COALESCE(qtyentered, 0),
+			COALESCE(description, ''), COALESCE(c_orderline_id, 0)
+		FROM m_inoutline
+		WHERE m_inout_id = $1 AND isactive = 'Y'
+		ORDER BY line
+	`, id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read original shipment lines: %w", err)
+	}
+	defer rows.Close()
+
+	var lines []lineRow
+	for rows.Next() {
+		var ln lineRow
+		if scanErr := rows.Scan(
+			&ln.ADClientID, &ln.ADOrgID, &ln.Line, &ln.MLocatorID, &ln.MProductID,
+			&ln.CUOMID, &ln.MovementQty, &ln.QtyEntered, &ln.Description, &ln.COrderLineID,
+		); scanErr == nil {
+			lines = append(lines, ln)
+		}
+	}
+
+	// STEP 2a: Create new Draft header copy
+	hdr := map[string]interface{}{
+		"AD_Client_ID":           adClientID,
+		"AD_Org_ID":              adOrgID,
+		"M_Warehouse_ID":         mWarehouseID,
+		"C_DocType_ID":           cDocTypeID,
+		"MovementDate":           formatDateISO(movementDate),
+		"MovementType":           "C-",
+		"IsSOTrx":                true,
+		"C_BPartner_ID":          cBPartnerID,
+		"C_BPartner_Location_ID": cBPartnerLocationID,
+	}
+	if movementType.Valid && movementType.String != "" {
+		hdr["MovementType"] = movementType.String
+	}
+	if isSOTrx.Valid {
+		hdr["IsSOTrx"] = isSOTrx.String == "Y"
+	}
+	if dateAcct.Valid {
+		hdr["DateAcct"] = formatDateISO(dateAcct)
+	}
+	if description.Valid && description.String != "" {
+		hdr["Description"] = description.String
+	}
+	if poReference.Valid && poReference.String != "" {
+		hdr["POReference"] = poReference.String
+	}
+	if doReference.Valid && doReference.String != "" {
+		hdr["DOReference"] = doReference.String
+	}
+	if salesRepID.Valid && salesRepID.Int64 > 0 {
+		hdr["SalesRep_ID"] = salesRepID.Int64
+	}
+	if cOrderID.Valid && cOrderID.Int64 > 0 {
+		hdr["C_Order_ID"] = cOrderID.Int64
+	}
+	if deliveryViaRule.Valid && deliveryViaRule.String != "" {
+		hdr["DeliveryViaRule"] = deliveryViaRule.String
+	}
+	if freightCostRule.Valid && freightCostRule.String != "" {
+		hdr["FreightCostRule"] = freightCostRule.String
+	}
+	if mShipperID.Valid && mShipperID.Int64 > 0 {
+		hdr["M_Shipper_ID"] = mShipperID.Int64
+	}
+	if adwTmsTnkbID.Valid && adwTmsTnkbID.Int64 > 0 {
+		hdr["ADW_TMS_TNKB_ID"] = adwTmsTnkbID.Int64
+	}
+	if movementDateRev.Valid {
+		hdr["MovementDateRev"] = formatDateISO(movementDateRev)
+	}
+	if planTime.Valid {
+		hdr["PlanTime"] = planTime.Time.Format("15:04:05Z")
+	}
+
+	newDocResp, err := s.idempiereClient.PostModel(token, "m_inout", hdr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create copy of customer shipment: %w", err)
+	}
+	newID := extractID(newDocResp)
+	if newID == 0 {
+		return nil, fmt.Errorf("failed to create copy of customer shipment: no ID returned from iDempiere")
+	}
+
+	// STEP 2b: Copy lines to new draft
+	for _, ln := range lines {
+		lp := map[string]interface{}{
+			"AD_Client_ID": ln.ADClientID,
+			"AD_Org_ID":    ln.ADOrgID,
+			"M_InOut_ID":   newID,
+			"Line":         ln.Line,
+			"M_Locator_ID": ln.MLocatorID,
+			"M_Product_ID": ln.MProductID,
+			"C_UOM_ID":     ln.CUOMID,
+			"MovementQty":  ln.MovementQty,
+			"QtyEntered":   ln.QtyEntered,
+			"IsActive":     true,
+		}
+		if ln.Description != "" {
+			lp["Description"] = ln.Description
+		}
+		if ln.COrderLineID > 0 {
+			lp["C_OrderLine_ID"] = ln.COrderLineID
+		}
+		if _, lerr := s.idempiereClient.PostModel(token, "m_inoutline", lp); lerr != nil {
+			_ = s.idempiereClient.DeleteModel(token, "m_inout", newID)
+			return nil, fmt.Errorf("failed to copy shipment lines: %w", lerr)
+		}
+	}
+
+	// STEP 3: Swap DocumentNo so the new draft keeps the original number
+	var newDocNo string
+	_ = s.db.QueryRow(`SELECT COALESCE(documentno, '') FROM m_inout WHERE m_inout_id = $1`, newID).Scan(&newDocNo)
+	if documentNo != "" && newDocNo != "" && newDocNo != documentNo {
+		_, _ = s.db.Exec(`UPDATE m_inout SET documentno = $1 WHERE m_inout_id = $2`, newDocNo, id)
+		_, _ = s.db.Exec(`UPDATE m_inout SET documentno = $1 WHERE m_inout_id = $2`, documentNo, newID)
+	}
+
+	return map[string]interface{}{
+		"new_id":  newID,
+		"message": "Customer Shipment reversed successfully. A new draft document has been created.",
+	}, nil
 }
 
 func (s *Service) GetAttachments(token string, shipmentID int) ([]AttachmentItem, error) {

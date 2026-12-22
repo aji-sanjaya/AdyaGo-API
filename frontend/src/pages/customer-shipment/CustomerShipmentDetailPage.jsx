@@ -566,9 +566,16 @@ export default function CustomerShipmentDetailPage() {
   const executeProcess = async (docAction) => {
     setProcessing(true);
     try {
-      await customerShipmentApi.process(shipmentId, docAction);
+      const res = await customerShipmentApi.process(shipmentId, docAction);
       setDocActionOpen(false);
       setActionPendingConfirm(null);
+      const newId = res?.data?.new_id;
+      if (newId) {
+        showToast(res?.data?.message || 'Customer Shipment reversed. Opening new draft...');
+        const enc = encryptDocumentId(newId);
+        navigate(`/customer-shipment?documentID=${encodeURIComponent(enc)}`, { replace: true });
+        return;
+      }
       showToast('Document processed successfully.');
       await fetchDetail(true);
     } catch (err) {
@@ -1063,6 +1070,13 @@ export default function CustomerShipmentDetailPage() {
       list.push({ code: 'VO', label: 'Void', desc: 'Void this Customer Shipment permanently', icon: Ban, confirm: 'Are you sure you want to void this Customer Shipment?' });
     }
     if (shipment.docstatus === 'CO') {
+      list.push({
+        code: 'RE',
+        label: 'Reverse / Re-Activate',
+        desc: 'Void this shipment and create a new editable Draft with the same Document No',
+        icon: RotateCcw,
+        confirm: 'Reverse / Re-Activate this Customer Shipment? The current document will be voided and a new Draft copy with the same Document No will be created.',
+      });
       list.push({ code: 'RC', label: 'Reverse - Correct', desc: 'Reverse this completed Customer Shipment', icon: RotateCcw, confirm: 'Are you sure you want to reverse this completed Customer Shipment?' });
     }
     return list;
