@@ -1,0 +1,18 @@
+{
+  "default_doc_base_type": "APP",
+  "default_tender_type": "A",
+  "workflow_process_value": "Process_Payment",
+  "default_page_limit": 10,
+  "max_attachment_size_mb": 10,
+  "ref_instruction_mode_id": 1000031,
+  "ref_instruction_session_id": 1000032,
+  "ref_service_code_id": 1000033,
+  "ref_bank_charge_id": 1000034,
+  "pdf_signature_col2_fallback": "Checked By",
+  "pdf_signature_col3_fallback": "Approved By",
+  "require_allocation_before_complete": false,
+  "allow_manual_allocation": true,
+  "auto_sync_payamt_from_allocations": true,
+  "allow_reverse_completed": true,
+  "updated_at": "2026-12-17T02:04:26.232302Z"
+}

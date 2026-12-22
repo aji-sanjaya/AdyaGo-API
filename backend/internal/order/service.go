@@ -1925,20 +1925,27 @@ func (s *Service) GetChat(orderID int) ([]ChatEntryItem, error) {
 }
 
 func (s *Service) SendChatMessage(token string, orderID int, clientID, userID int, message string, fileBytes []byte, fileName string) error {
+	// Resolve AD_Client_ID & DocumentNo from c_order if clientID is missing
+	var orderMeta struct {
+		ADClientID int    `gorm:"column:ad_client_id"`
+		DocumentNo string `gorm:"column:documentno"`
+	}
+	_ = s.db.DB.Raw("SELECT ad_client_id, COALESCE(documentno, '') AS documentno FROM c_order WHERE c_order_id = ?", orderID).Scan(&orderMeta)
+	if clientID <= 0 && orderMeta.ADClientID > 0 {
+		clientID = orderMeta.ADClientID
+	}
+
 	// 1. Get or Create Chat Header (table 259)
 	var chatID int
 	_ = s.db.DB.Raw("SELECT cm_chat_id FROM cm_chat WHERE ad_table_id = 259 AND record_id = ? AND isactive = 'Y' LIMIT 1", orderID).Scan(&chatID)
 
 	if chatID == 0 {
-		var docNo string
-		_ = s.db.DB.Raw("SELECT documentno FROM c_order WHERE c_order_id = ?", orderID).Scan(&docNo)
-
 		chatPayload := map[string]interface{}{
 			"AD_Client_ID": clientID,
 			"AD_Org_ID":    0,
 			"AD_Table_ID":  259,
 			"Record_ID":    orderID,
-			"Description":  "Discussion for Purchase Order " + docNo,
+			"Description":  "Discussion for Order " + orderMeta.DocumentNo,
 		}
 		res, err := s.idempiereClient.PostModel(token, "cm_chat", chatPayload)
 		if err != nil {

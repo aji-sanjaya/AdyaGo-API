@@ -32,6 +32,15 @@ import ProcurementReportPage from './pages/procurement-report/ProcurementReportP
 import PurchaseOrderReportPage from './pages/purchase-order-report/PurchaseOrderReportPage';
 import MaterialReceiptReportPage from './pages/material-receipt-report/MaterialReceiptReportPage';
 import AgingApReportPage from './pages/aging-ap-report/AgingApReportPage';
+import SalesOrderListPage from './pages/sales-order/SalesOrderListPage';
+import SalesOrderDetailPage from './pages/sales-order/SalesOrderDetailPage';
+import SalesOrderReadinessPage from './pages/sales-order/readiness/SalesOrderReadinessPage';
+import DeliveryScheduleListPage from './pages/delivery-schedule/DeliveryScheduleListPage';
+import DeliveryScheduleDetailPage from './pages/delivery-schedule/DeliveryScheduleDetailPage';
+import DeliveryScheduleReadinessPage from './pages/delivery-schedule/readiness/DeliveryScheduleReadinessPage';
+import CustomerShipmentListPage from './pages/customer-shipment/CustomerShipmentListPage';
+import CustomerShipmentDetailPage from './pages/customer-shipment/CustomerShipmentDetailPage';
+import CustomerShipmentReadinessPage from './pages/customer-shipment/readiness/CustomerShipmentReadinessPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
@@ -43,6 +52,36 @@ function ApPaymentIndexDispatcher() {
     return <ApPaymentDetailPage key={docId} />;
   }
   return <ApPaymentListPage />;
+}
+
+function SalesOrderIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <SalesOrderDetailPage key={docId} />;
+  }
+  return <SalesOrderListPage />;
+}
+
+function DeliveryScheduleIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <DeliveryScheduleDetailPage key={docId} />;
+  }
+  return <DeliveryScheduleListPage />;
+}
+
+function CustomerShipmentIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <CustomerShipmentDetailPage key={docId} />;
+  }
+  return <CustomerShipmentListPage />;
 }
 
 function RequisitionIndexDispatcher() {
@@ -109,6 +148,9 @@ function AppContent() {
     location.pathname.startsWith('/create-gr') ||
     location.pathname.startsWith('/ap-invoice') ||
     location.pathname.startsWith('/ap-payment') ||
+    location.pathname.startsWith('/sales-order') ||
+    location.pathname.startsWith('/delivery-schedule') ||
+    location.pathname.startsWith('/customer-shipment') ||
     location.pathname.startsWith('/procurement-report') ||
     location.pathname.startsWith('/purchase-order-report') ||
     location.pathname.startsWith('/material-receipt-reports') ||
@@ -280,6 +322,54 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <ApPaymentReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/sales-order"
+              element={
+                <ProtectedRoute>
+                  <SalesOrderIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/sales-order/readiness"
+              element={
+                <ProtectedRoute>
+                  <SalesOrderReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/delivery-schedule"
+              element={
+                <ProtectedRoute>
+                  <DeliveryScheduleIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/delivery-schedule/readiness"
+              element={
+                <ProtectedRoute>
+                  <DeliveryScheduleReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/customer-shipment"
+              element={
+                <ProtectedRoute>
+                  <CustomerShipmentIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/customer-shipment/readiness"
+              element={
+                <ProtectedRoute>
+                  <CustomerShipmentReadinessPage />
                 </ProtectedRoute>
               }
             />

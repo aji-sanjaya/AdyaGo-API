@@ -1,0 +1,14 @@
+{
+  "default_target_doc_type_id": 1000072,
+  "allowed_doc_types": "1000073,1000072,1000071",
+  "allowed_product_categories": "FG,FG Inj,RM,RMP,PL,WIP,WIP NI",
+  "default_page_limit": 10,
+  "default_line_increment": 10,
+  "default_price_precision": 2,
+  "max_attachment_size_mb": 1,
+  "allow_reactivate_completed": true,
+  "is_so_trx": "Y",
+  "is_sales_price_list": "Y",
+  "is_customer_only": true,
+  "updated_at": "2026-12-16T08:59:43.208854Z"
+}

@@ -1,0 +1,12 @@
+{
+  "default_doc_type_id": 1000011,
+  "source_so_doc_type_id": 1000074,
+  "is_so_trx": "Y",
+  "movement_type": "C-",
+  "default_delivery_via_rule": "S",
+  "default_freight_cost_rule": "I",
+  "default_page_limit": 10,
+  "default_line_increment": 10,
+  "max_attachment_size_mb": 1,
+  "updated_at": "2026-12-17T08:03:33.314565Z"
+}

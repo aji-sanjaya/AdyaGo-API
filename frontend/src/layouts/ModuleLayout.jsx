@@ -13,6 +13,9 @@ import {
   AlertTriangle, CheckCircle2, Info, ExternalLink, Clock, Loader2
 } from 'lucide-react';
 
+// Persists last active child menu index across route remounts for smooth floating-pill ("balon") transition
+let lastActiveChildTracker = { groupId: null, index: -1 };
+
 export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMenuId = 1000030, rootMenuName = 'Dashboard' }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -274,8 +277,24 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
     0
   );
 
-  // Submenu collapse/uncollapse state map: { [groupId]: boolean }
-  const [openSubmenus, setOpenSubmenus] = useState({});
+  const computeActiveSubmenus = (groups, pathname) => {
+    const next = {};
+    const cur = '/' + (pathname || '').replace(/^\/+/, '');
+    (groups || []).forEach((group) => {
+      const hasActive = group.items?.some((child) => {
+        const target = '/' + (child.path || '').replace(/^\/+/, '');
+        return cur === target || (target !== '/' && cur.startsWith(target + '/'));
+      });
+      next[group.group_id] = Boolean(hasActive);
+    });
+    return next;
+  };
+
+  // Submenu collapse/uncollapse state map initialized synchronously from active route
+  // so navigating between pages never triggers a collapse -> uncollapse flicker
+  const [openSubmenus, setOpenSubmenus] = useState(() =>
+    computeActiveSubmenus(groupsToRender, location.pathname)
+  );
 
   const toggleSubmenu = (groupId) => {
     setOpenSubmenus((prev) => {
@@ -291,23 +310,37 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
     return false;
   };
 
-  // Auto-expand only the group that contains the active route, collapse others
+  // Keep active group expanded when sidebarGroups or route changes (only if actually changed)
   useEffect(() => {
     if (!groupsToRender || groupsToRender.length === 0) return;
 
-    setOpenSubmenus(() => {
-      const next = {};
-      groupsToRender.forEach((group) => {
-        const hasActive = group.items?.some((child) => {
-          const cur = '/' + location.pathname.replace(/^\/+/, '');
-          const target = '/' + (child.path || '').replace(/^\/+/, '');
-          return cur === target || (target !== '/' && cur.startsWith(target + '/'));
-        });
-        next[group.group_id] = Boolean(hasActive);
-      });
-      return next;
+    const next = computeActiveSubmenus(groupsToRender, location.pathname);
+    setOpenSubmenus((prev) => {
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(next);
+      const isSame =
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => Boolean(prev[k]) === Boolean(next[k]));
+      return isSame ? prev : next;
     });
   }, [sidebarGroups, location.pathname]);
+
+  // Capture previous active child position before this render updates it
+  const prevActiveChildRef = useRef({ ...lastActiveChildTracker });
+
+  useEffect(() => {
+    const cur = '/' + (location.pathname || '').replace(/^\/+/, '');
+    for (const group of groupsToRender || []) {
+      const idx = (group.items || []).findIndex((child) => {
+        const target = '/' + (child.path || '').replace(/^\/+/, '');
+        return cur === target || (target !== '/' && cur.startsWith(target + '/'));
+      });
+      if (idx >= 0) {
+        lastActiveChildTracker = { groupId: group.group_id, index: idx };
+        break;
+      }
+    }
+  }, [location.pathname, groupsToRender]);
 
   return (
     <div className={`min-h-screen w-full flex transition-colors duration-300 font-['Plus_Jakarta_Sans',sans-serif] ${
@@ -459,43 +492,78 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
                             transition={{ duration: 0.24, ease: [0.4, 0, 0.2, 1] }}
                             className="overflow-hidden"
                           >
-                            <div className="mt-1 space-y-1 ml-4 pl-3 py-0.5">
-                              {group.items.map((child) => {
+                            <div className="mt-1 space-y-1 ml-4 pl-3 py-0.5 relative">
+                              {group.items.map((child, childIdx) => {
                                 const cur = '/' + location.pathname.replace(/^\/+/, '');
                                 const target = '/' + (child.path || '').replace(/^\/+/, '');
                                 const isChildActive =
                                   cur === target || (target !== '/' && cur.startsWith(target + '/'));
+
+                                const prevTracker = prevActiveChildRef.current;
+                                const deltaY =
+                                  isChildActive &&
+                                  prevTracker.groupId === group.group_id &&
+                                  prevTracker.index >= 0 &&
+                                  prevTracker.index !== childIdx
+                                    ? (prevTracker.index - childIdx) * 38
+                                    : 0;
 
                                 return (
                                   <NavLink
                                     key={child.id}
                                     to={child.path}
                                     onClick={() => setMobileMenuOpen(false)}
-                                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition group cursor-pointer ${
+                                    className={`relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors duration-200 group cursor-pointer ${
                                       isChildActive
                                         ? isDark
-                                          ? 'bg-gradient-to-r from-indigo-600/30 to-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold shadow-sm'
-                                          : 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold'
+                                          ? 'text-cyan-300 font-semibold'
+                                          : 'text-indigo-700 font-bold'
                                         : isDark
                                         ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                     }`}
                                   >
+                                    {/* Animated floating bubble pill ("balon berpindah") */}
+                                    <AnimatePresence initial={true}>
+                                      {isChildActive && (
+                                        <motion.div
+                                          key={`active-pill-${group.group_id}-${child.id}`}
+                                          initial={
+                                            deltaY !== 0
+                                              ? { y: deltaY, scale: 0.88, opacity: 0.7 }
+                                              : false
+                                          }
+                                          animate={{ y: 0, scale: 1, opacity: 1 }}
+                                          transition={{
+                                            type: 'spring',
+                                            stiffness: 260,
+                                            damping: 22,
+                                            mass: 0.9,
+                                          }}
+                                          className={`pointer-events-none absolute inset-0 rounded-xl ${
+                                            isDark
+                                              ? 'bg-gradient-to-r from-indigo-600/35 to-cyan-500/25 border border-cyan-400/50 shadow-md shadow-cyan-500/20'
+                                              : 'bg-indigo-50 border border-indigo-300 shadow-sm shadow-indigo-500/15'
+                                          }`}
+                                        />
+                                      )}
+                                    </AnimatePresence>
+
                                     {/* Active / Inactive bullet indicator or explicit child icon */}
                                     {child.icon && child.icon !== 'layout-dashboard' ? (
-                                      <div className="flex-shrink-0 opacity-80 group-hover:opacity-100">
+                                      <div className="relative z-10 flex-shrink-0 opacity-80 group-hover:opacity-100">
                                         {renderMenuIcon(child.icon, child.name, 'w-3.5 h-3.5')}
                                       </div>
                                     ) : (
                                       <span
-                                        className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-all ${
+                                        className={`relative z-10 w-1.5 h-1.5 rounded-full flex-shrink-0 transition-all ${
                                           isChildActive
                                             ? 'bg-cyan-400 ring-2 ring-cyan-500/30'
                                             : 'bg-slate-600 group-hover:bg-slate-400'
                                         }`}
                                       />
                                     )}
-                                    <span className="truncate">{child.name}</span>
+                                    <span className="relative z-10 truncate">{child.name}</span>
                                     {/* NOTE: NO right arrow (ChevronRight) for children / level terbawah */}
                                   </NavLink>
                                 );
@@ -987,7 +1055,15 @@ export default function ModuleLayout({ children, pageTitle = 'Dashboard', rootMe
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 w-full min-w-0 max-w-full">
-          {children}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full min-w-0"
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
     </div>

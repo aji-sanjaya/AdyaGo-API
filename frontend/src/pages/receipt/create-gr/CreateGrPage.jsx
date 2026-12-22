@@ -318,20 +318,30 @@ export default function CreateGrPage() {
                 { label: 'Draft', value: stats.draft, Icon: FileText, color: 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800', filterVal: 'DR' },
                 { label: 'Completed', value: stats.completed, Icon: CheckCircle2, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60', filterVal: 'CO' },
                 { label: 'Voided / Reversed', value: stats.voided, Icon: XCircle, color: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60', filterVal: 'VO' },
-              ].map((card) => {
+              ].map((card, idx) => {
                 const Icon = card.Icon;
                 const active = status === card.filterVal;
                 return (
-                  <button
+                  <motion.button
                     key={card.label}
                     type="button"
+                    initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 340,
+                      damping: 26,
+                      delay: 0.06 + idx * 0.055,
+                    }}
+                    whileHover={{ y: -3, scale: 1.015 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => {
                       setStatus(card.filterVal);
                       setPage(1);
                     }}
-                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${isDark
-                      ? `bg-slate-900/90 ${active ? 'border-blue-500' : 'border-slate-800 hover:border-slate-700'}`
-                      : `bg-white ${active ? 'border-blue-400 ring-2 ring-blue-500/10' : 'border-slate-200/80 hover:border-blue-300'} shadow-sm`
+                    className={`p-4 rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${isDark
+                      ? `bg-slate-900/90 ${active ? 'border-blue-500 shadow-lg shadow-blue-500/10' : 'border-slate-800 hover:border-slate-700'}`
+                      : `bg-white ${active ? 'border-blue-400 ring-2 ring-blue-500/10 shadow-md' : 'border-slate-200/80 hover:border-blue-300'} shadow-sm`
                       }`}
                   >
                     <div>
@@ -341,7 +351,7 @@ export default function CreateGrPage() {
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.color}`}>
                       <Icon className="w-5 h-5" />
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -678,9 +688,16 @@ export default function CreateGrPage() {
                       </td>
                     </tr>
                   ) : (
-                    receipts.map((r) => (
-                      <tr
+                    receipts.map((r, rowIdx) => (
+                      <motion.tr
                         key={r.id}
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{
+                          duration: 0.26,
+                          delay: Math.min(rowIdx * 0.03, 0.25),
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                         onClick={() => openDocument(r.id)}
                         className={`cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800/60' : 'hover:bg-slate-50/80'
                           }`}
@@ -753,7 +770,7 @@ export default function CreateGrPage() {
                         <td className="px-5 py-2 text-right whitespace-nowrap">
                           <ReceiptStatusPill status={r.docstatus} label={r.status_label} />
                         </td>
-                      </tr>
+                      </motion.tr>
                     ))
                   )}
                 </tbody>

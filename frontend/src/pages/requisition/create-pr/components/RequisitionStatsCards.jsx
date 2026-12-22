@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { FileText, CheckCircle2, Clock, FileEdit } from 'lucide-react';
 
 export default function RequisitionStatsCards({ stats, loading, isDark, activeStatus, onSelectStatus }) {
@@ -35,21 +36,31 @@ export default function RequisitionStatsCards({ stats, loading, isDark, activeSt
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
-      {cards.map((card) => {
+      {cards.map((card, idx) => {
         const Icon = card.Icon;
         const isActive = activeStatus === card.key || (card.key === 'ALL' && !activeStatus);
         return (
-          <button
+          <motion.button
             key={card.key}
             type="button"
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{
+              type: 'spring',
+              stiffness: 340,
+              damping: 26,
+              delay: 0.06 + idx * 0.055,
+            }}
+            whileHover={{ y: -3, scale: 1.015 }}
+            whileTap={{ scale: 0.98 }}
             onClick={() => onSelectStatus(activeStatus === card.key ? '' : card.key)}
-            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+            className={`p-4 rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
               isDark
                 ? `bg-slate-900/90 ${
-                    isActive ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-800 hover:border-slate-700'
+                    isActive ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/10' : 'border-slate-800 hover:border-slate-700'
                   }`
                 : `bg-white ${
-                    isActive ? 'border-blue-400 ring-2 ring-blue-500/10' : 'border-slate-200/80 hover:border-blue-300'
+                    isActive ? 'border-blue-400 ring-2 ring-blue-500/10 shadow-md' : 'border-slate-200/80 hover:border-blue-300'
                   } shadow-sm`
             }`}
           >
@@ -64,7 +75,7 @@ export default function RequisitionStatsCards({ stats, loading, isDark, activeSt
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${card.iconClass}`}>
               <Icon className="w-5 h-5" />
             </div>
-          </button>
+          </motion.button>
         );
       })}
     </div>

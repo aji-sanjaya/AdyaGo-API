@@ -27,6 +27,9 @@ import (
 	"factoryhub-go/internal/order"
 	"factoryhub-go/internal/receipt"
 	"factoryhub-go/internal/requisition"
+	"factoryhub-go/internal/salesorder"
+	"factoryhub-go/internal/deliveryschedule"
+	"factoryhub-go/internal/customershipment"
 	"factoryhub-go/internal/security"
 
 	"github.com/gin-contrib/cors"
@@ -72,6 +75,18 @@ func main() {
 	// Initialize Purchase Order (Create PO) module
 	orderService := order.NewService(dbInstance, idempiereClient, cfg)
 	orderHandler := order.NewHandler(orderService)
+
+	// Initialize Sales Order module
+	salesOrderService := salesorder.NewService(dbInstance, idempiereClient)
+	salesOrderHandler := salesorder.NewHandler(salesOrderService)
+
+	// Initialize Delivery Schedule module
+	deliveryScheduleService := deliveryschedule.NewService(dbInstance, idempiereClient)
+	deliveryScheduleHandler := deliveryschedule.NewHandler(deliveryScheduleService)
+
+	// Initialize Customer Shipment module
+	customerShipmentService := customershipment.NewService(dbInstance, idempiereClient)
+	customerShipmentHandler := customershipment.NewHandler(customerShipmentService)
 
 	// Initialize Material Receipt (Create GR) module
 	receiptService := receipt.NewService(dbInstance, idempiereClient)
@@ -153,6 +168,9 @@ func main() {
 		dashHandler.RegisterRoutes(protected)
 		reqHandler.RegisterRoutes(protected)
 		orderHandler.RegisterRoutes(protected)
+		salesOrderHandler.RegisterRoutes(protected)
+		deliveryScheduleHandler.RegisterRoutes(protected)
+		customerShipmentHandler.RegisterRoutes(protected)
 		receiptHandler.RegisterRoutes(protected)
 		apInvoiceHandler.RegisterRoutes(protected)
 		apPaymentHandler.RegisterRoutes(protected)

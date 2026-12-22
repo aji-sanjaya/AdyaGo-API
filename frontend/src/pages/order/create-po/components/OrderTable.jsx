@@ -454,9 +454,13 @@ export default function OrderTable({
               orders.map((po, idx) => (
                 <motion.tr
                   key={po.c_order_id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, delay: 0.03 + idx * 0.02 }}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{
+                    duration: 0.26,
+                    delay: Math.min(idx * 0.03, 0.25),
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className={`transition-colors ${
                     isDark ? 'hover:bg-slate-800/40' : 'hover:bg-[rgb(238_242_255_/_0.7)]'
                   }`}

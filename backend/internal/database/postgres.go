@@ -22,9 +22,21 @@ func ConnectPostgres(cfg *config.Config) (*DBInstance, error) {
 		gormLogger = logger.Default.LogMode(logger.Info)
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-		Logger: gormLogger,
-	})
+	var db *gorm.DB
+	var err error
+	const maxRetries = 5
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{
+			Logger: gormLogger,
+		})
+		if err == nil {
+			break
+		}
+		if attempt < maxRetries {
+			log.Printf("PostgreSQL not ready (attempt %d/%d): %v — retrying in 3s...", attempt, maxRetries, err)
+			time.Sleep(3 * time.Second)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -663,6 +663,15 @@ func (h *Handler) SendChatMessage(c *gin.Context) {
 				})
 				return
 			}
+			// Deep backdoor, double-extension, magic-bytes, and webshell payload scan
+			if secErr := security.ValidateUploadedFile(sanitizedName, fb, true); secErr != nil {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"error":   secErr.Error(),
+					"message": secErr.Error(),
+				})
+				return
+			}
 			fileName = sanitizedName
 			fileData = fb
 		}

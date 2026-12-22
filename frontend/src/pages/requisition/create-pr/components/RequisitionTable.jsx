@@ -191,7 +191,11 @@ export default function RequisitionTable({
         isDark ? 'bg-slate-900/80 border-slate-800/90 shadow-[0_8px_24px_rgba(8,11,20,0.6)]' : 'bg-white/95 border-slate-200/90 shadow-sm'
       }`}
     >
-      <div className="p-3.5 sm:p-5 border-b border-slate-800/60 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+      <div
+        className={`p-3.5 sm:p-5 border-b flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 ${
+          isDark ? 'border-slate-800/60' : 'border-slate-100'
+        }`}
+      >
         {/* Title area */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
           <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center flex-shrink-0">
@@ -279,7 +283,7 @@ export default function RequisitionTable({
       </div>
 
       {/* Mobile Card View (Visible on small screens: < md) */}
-      <div className="block md:hidden divide-y divide-slate-800/40">
+      <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800/40">
         {loading ? (
           <div className="p-8 text-center text-slate-500 font-mono flex flex-col items-center justify-center space-y-2.5">
             <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
@@ -445,9 +449,13 @@ export default function RequisitionTable({
               displayedRequisitions.map((req, idx) => (
                 <motion.tr
                   key={req.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, delay: 0.03 + idx * 0.02 }}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{
+                    duration: 0.26,
+                    delay: Math.min(idx * 0.03, 0.25),
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className={`transition-colors ${
                     isDark ? 'hover:bg-slate-800/40' : 'hover:bg-[rgb(238_242_255_/_0.7)]'
                   }`}
