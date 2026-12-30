@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"factoryhub-go/internal/security"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -505,11 +507,20 @@ func (h *Handler) SendChatMessage(c *gin.Context) {
 	var fileBytes []byte
 	var fileName string
 	if fh, ferr := c.FormFile("file"); ferr == nil && fh != nil {
+		const maxMB = 10
+		if fh.Size > maxMB*1024*1024 {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": fmt.Sprintf("File size exceeds the %dMB limit", maxMB)})
+			return
+		}
 		if f, oerr := fh.Open(); oerr == nil {
 			defer f.Close()
 			if b, rerr := io.ReadAll(f); rerr == nil {
 				fileBytes = b
 				fileName = filepath.Base(fh.Filename)
+				if vErr := security.ValidateUploadedFile(fileName, fileBytes, false); vErr != nil {
+					c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": vErr.Error()})
+					return
+				}
 			}
 		}
 	}

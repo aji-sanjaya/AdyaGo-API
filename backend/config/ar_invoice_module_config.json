@@ -1,0 +1,9 @@
+{
+  "module_name": "AR Invoice",
+  "allow_reactivate_completed": false,
+  "max_attachment_size_mb": 10,
+  "default_doc_type_id": 1000002,
+  "enable_withholding_tax": true,
+  "default_withholding_rate": 2,
+  "updated_at": "2026-12-30T04:42:40.200882Z"
+}

@@ -41,6 +41,9 @@ import DeliveryScheduleReadinessPage from './pages/delivery-schedule/readiness/D
 import CustomerShipmentListPage from './pages/customer-shipment/CustomerShipmentListPage';
 import CustomerShipmentDetailPage from './pages/customer-shipment/CustomerShipmentDetailPage';
 import CustomerShipmentReadinessPage from './pages/customer-shipment/readiness/CustomerShipmentReadinessPage';
+import ArInvoiceListPage from './pages/ar-invoice/ArInvoiceListPage';
+import ArInvoiceDetailPage from './pages/ar-invoice/ArInvoiceDetailPage';
+import ArInvoiceReadinessPage from './pages/ar-invoice/readiness/ArInvoiceReadinessPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
@@ -82,6 +85,16 @@ function CustomerShipmentIndexDispatcher() {
     return <CustomerShipmentDetailPage key={docId} />;
   }
   return <CustomerShipmentListPage />;
+}
+
+function ArInvoiceIndexDispatcher() {
+  const [searchParams] = useSearchParams();
+  const docId = searchParams.get('documentID') || searchParams.get('document_id');
+
+  if (docId) {
+    return <ArInvoiceDetailPage key={docId} />;
+  }
+  return <ArInvoiceListPage />;
 }
 
 function RequisitionIndexDispatcher() {
@@ -151,6 +164,7 @@ function AppContent() {
     location.pathname.startsWith('/sales-order') ||
     location.pathname.startsWith('/delivery-schedule') ||
     location.pathname.startsWith('/customer-shipment') ||
+    location.pathname.startsWith('/ar-invoice') ||
     location.pathname.startsWith('/procurement-report') ||
     location.pathname.startsWith('/purchase-order-report') ||
     location.pathname.startsWith('/material-receipt-reports') ||
@@ -370,6 +384,22 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <CustomerShipmentReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ar-invoice"
+              element={
+                <ProtectedRoute>
+                  <ArInvoiceIndexDispatcher />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ar-invoice/readiness"
+              element={
+                <ProtectedRoute>
+                  <ArInvoiceReadinessPage />
                 </ProtectedRoute>
               }
             />
