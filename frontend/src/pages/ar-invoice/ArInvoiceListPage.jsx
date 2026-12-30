@@ -315,8 +315,9 @@ export default function ArInvoiceListPage() {
       <div className="max-w-[1600px] mx-auto space-y-5">
         {/* Top Header Card */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
           className={`rounded-3xl border px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
             isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
           }`}
@@ -375,13 +376,16 @@ export default function ArInvoiceListPage() {
 
         {/* 4 KPI Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {kpiCards.map((card) => {
+          {kpiCards.map((card, idx) => {
             const Icon = card.Icon;
             const active = (filters.status || 'all') === card.filterVal;
             return (
               <motion.button
                 key={card.label}
                 type="button"
+                initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.36, delay: 0.05 + idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 whileHover={{ y: -3, scale: 1.015 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
@@ -409,7 +413,10 @@ export default function ArInvoiceListPage() {
         </div>
 
         {/* Unified Table Card */}
-        <div
+        <motion.div
+          initial={{ opacity: 0, y: 18, filter: 'blur(3px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          transition={{ duration: 0.42, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
           className={`rounded-3xl border overflow-hidden ${
             isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
           }`}
@@ -828,7 +835,7 @@ export default function ArInvoiceListPage() {
               </div>
             </>
           )}
-        </div>
+        </motion.div>
       </div>
 
       <ArInvoiceFilterModal
