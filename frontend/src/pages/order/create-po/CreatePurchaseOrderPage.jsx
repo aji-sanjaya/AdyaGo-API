@@ -206,6 +206,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   const [deletingDoc, setDeletingDoc] = useState(false);
 
   // Attachments state
+  const [moduleConfig, setModuleConfig] = useState(null);
   const [attachments, setAttachments] = useState([]);
   const [attachmentCount, setAttachmentCount] = useState(0);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
@@ -918,6 +919,15 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
     }
   };
 
+  useEffect(() => {
+    orderApi
+      .getModuleConfig()
+      .then((res) => {
+        if (res?.data?.parameters) setModuleConfig(res.data.parameters);
+      })
+      .catch(() => {});
+  }, []);
+
   const handleFileUpload = async (e) => {
     const files = e.target.files;
     if (!files || files.length === 0 || !targetId) return;
@@ -928,8 +938,9 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setAttachmentError('Security validation failed: File size exceeds the maximum allowed limit of 10MB.');
+    const maxMB = moduleConfig?.max_attachment_size_mb || 10;
+    if (file.size > maxMB * 1024 * 1024) {
+      setAttachmentError(`Security validation failed: File size exceeds the maximum allowed limit of ${maxMB}MB configured in System Configs.`);
       return;
     }
 
@@ -2700,7 +2711,7 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}
                     >
-                      Upload specifications, quotes, or contracts (max 10MB)
+                      Upload specifications, quotes, or contracts (max {moduleConfig?.max_attachment_size_mb || 10}MB)
                     </p>
                   </div>
 

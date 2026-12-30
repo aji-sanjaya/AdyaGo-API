@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -327,19 +328,86 @@ func (s *Service) GetMasterOptions(clientID int) (*MasterOptionsResponse, error)
 			}
 		}
 	}
-	res.DocTypes = loadSimple(`
+	cfg, _ := s.GetARModuleConfig()
+	res.ModuleConfig = cfg
+
+	// Allowed DocTypes from config CSV
+	allowedDocIDs := []int{}
+	if cfg != nil && strings.TrimSpace(cfg.AllowedDocTypeIDs) != "" {
+		for _, part := range strings.Split(cfg.AllowedDocTypeIDs, ",") {
+			if id, err := strconv.Atoi(strings.TrimSpace(part)); err == nil && id > 0 {
+				allowedDocIDs = append(allowedDocIDs, id)
+			}
+		}
+	}
+	if len(allowedDocIDs) == 0 {
+		allowedDocIDs = []int{1000002, 1000004, 1001019, 1000003}
+	}
+	dtPlaceholders := make([]string, len(allowedDocIDs))
+	dtArgs := make([]interface{}, len(allowedDocIDs))
+	dtOrderCases := make([]string, len(allowedDocIDs))
+	for i, id := range allowedDocIDs {
+		dtPlaceholders[i] = fmt.Sprintf("$%d", i+1)
+		dtArgs[i] = id
+		dtOrderCases[i] = fmt.Sprintf("WHEN %d THEN %d", id, i+1)
+	}
+	res.DocTypes = loadSimple(fmt.Sprintf(`
 		SELECT c_doctype_id, name
 		FROM c_doctype
-		WHERE c_doctype_id IN (1000002, 1000004, 1001019, 1000003)
-		ORDER BY CASE c_doctype_id
-			WHEN 1000002 THEN 1
-			WHEN 1000004 THEN 2
-			WHEN 1001019 THEN 3
-			WHEN 1000003 THEN 4
-			ELSE 5
-		END
-	`)
-	res.Currencies = loadSimple(`SELECT c_currency_id, iso_code || ' - ' || description FROM c_currency WHERE isactive = 'Y' AND iso_code IN ('IDR', 'USD', 'JPY', 'EUR', 'SGD') ORDER BY iso_code`)
+		WHERE c_doctype_id IN (%s)
+		ORDER BY CASE c_doctype_id %s ELSE 999 END
+	`, strings.Join(dtPlaceholders, ","), strings.Join(dtOrderCases, " ")), dtArgs...)
+
+	if cfg != nil && cfg.DefaultDocTypeID > 0 {
+		res.DefaultDocTypeID = cfg.DefaultDocTypeID
+	} else if len(res.DocTypes) > 0 {
+		res.DefaultDocTypeID = res.DocTypes[0].ID
+	}
+
+	// Allowed Currencies from config CSV
+	allowedCurr := []string{}
+	if cfg != nil && strings.TrimSpace(cfg.AllowedCurrencies) != "" {
+		for _, part := range strings.Split(cfg.AllowedCurrencies, ",") {
+			code := strings.ToUpper(strings.TrimSpace(part))
+			if code != "" {
+				allowedCurr = append(allowedCurr, code)
+			}
+		}
+	}
+	if len(allowedCurr) == 0 {
+		allowedCurr = []string{"IDR", "USD", "JPY", "EUR", "SGD"}
+	}
+	curPlaceholders := make([]string, len(allowedCurr))
+	curArgs := make([]interface{}, len(allowedCurr))
+	for i, code := range allowedCurr {
+		curPlaceholders[i] = fmt.Sprintf("$%d", i+1)
+		curArgs[i] = code
+	}
+	defaultCurrISO := "IDR"
+	if cfg != nil && strings.TrimSpace(cfg.DefaultCurrencyISO) != "" {
+		defaultCurrISO = strings.ToUpper(strings.TrimSpace(cfg.DefaultCurrencyISO))
+	}
+	if rows, err := s.db.Query(fmt.Sprintf(`
+		SELECT c_currency_id, iso_code, iso_code || ' - ' || description
+		FROM c_currency
+		WHERE isactive = 'Y' AND iso_code IN (%s)
+		ORDER BY iso_code
+	`, strings.Join(curPlaceholders, ",")), curArgs...); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var id int
+			var iso, label string
+			if rows.Scan(&id, &iso, &label) == nil {
+				res.Currencies = append(res.Currencies, MasterOption{ID: id, Text: label})
+				if strings.EqualFold(iso, defaultCurrISO) {
+					res.DefaultCurrencyID = id
+				}
+			}
+		}
+	}
+	if res.DefaultCurrencyID == 0 && len(res.Currencies) > 0 {
+		res.DefaultCurrencyID = res.Currencies[0].ID
+	}
 	return res, nil
 }
 
@@ -1087,6 +1155,56 @@ func (s *Service) DownloadAttachment(token string, invoiceID int, filename strin
 func (s *Service) DeleteAttachment(token string, invoiceID int, filename string) error {
 	ep := fmt.Sprintf("models/c_invoice/%d/attachments/%s", invoiceID, url.PathEscape(filename))
 	return s.idempiereClient.DeleteEndpoint(token, ep)
+}
+
+type AuditLogItem struct {
+	ID         int64  `json:"ad_changelog_id"`
+	TableName  string `json:"table_name"`
+	RecordID   int64  `json:"record_id"`
+	ColumnName string `json:"column_name"`
+	OldValue   string `json:"old_value"`
+	NewValue   string `json:"new_value"`
+	EventType  string `json:"event_type"`
+	Created    string `json:"created"`
+	UserName   string `json:"user_name"`
+}
+
+func (s *Service) GetAuditLogs(invoiceID int) ([]AuditLogItem, error) {
+	items := make([]AuditLogItem, 0)
+	rows, err := s.db.Query(`
+		SELECT
+			cl.ad_changelog_id,
+			COALESCE(t.tablename, ''),
+			COALESCE(cl.record_id, 0),
+			COALESCE(col.name, col.columnname, ''),
+			COALESCE(cl.oldvalue, ''),
+			COALESCE(cl.newvalue, ''),
+			COALESCE(cl.eventchangelog, ''),
+			COALESCE(TO_CHAR(cl.created, 'YYYY-MM-DD HH24:MI:SS'), ''),
+			COALESCE(u.name, 'System')
+		FROM ad_changelog cl
+		LEFT JOIN ad_table t ON t.ad_table_id = cl.ad_table_id
+		LEFT JOIN ad_column col ON col.ad_column_id = cl.ad_column_id
+		LEFT JOIN ad_user u ON u.ad_user_id = cl.createdby
+		WHERE (cl.ad_table_id = 318 AND cl.record_id = $1)
+		   OR (cl.ad_table_id = 333 AND cl.record_id IN (
+				SELECT c_invoiceline_id FROM c_invoiceline WHERE c_invoice_id = $1
+		   ))
+		ORDER BY cl.created DESC, cl.ad_changelog_id DESC
+		LIMIT 200
+	`, invoiceID)
+	if err != nil {
+		return items, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var it AuditLogItem
+		if rows.Scan(&it.ID, &it.TableName, &it.RecordID, &it.ColumnName, &it.OldValue, &it.NewValue, &it.EventType, &it.Created, &it.UserName) == nil {
+			items = append(items, it)
+		}
+	}
+	return items, nil
 }
 
 var _ = time.Now

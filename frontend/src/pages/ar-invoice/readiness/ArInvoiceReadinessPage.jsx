@@ -22,6 +22,8 @@ import {
   Check,
   FileCode2,
   Printer,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 
 const NODE_POSITIONS = {
@@ -220,6 +222,8 @@ export default function ArInvoiceReadinessPage() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [selectedTable, setSelectedTable] = useState('c_invoice');
+  const [tableFilter, setTableFilter] = useState('all');
+  const [expandedTables, setExpandedTables] = useState({ c_invoice: true, c_invoiceline: true });
 
   const [config, setConfig] = useState(null);
   const [savingCfg, setSavingCfg] = useState(false);
@@ -381,7 +385,7 @@ export default function ArInvoiceReadinessPage() {
                           <span className="text-slate-400 font-normal">({activeTableObj.role})</span>
                         </div>
                         <div className="text-[11px] font-mono text-slate-400">
-                          {Number(activeTableObj.row_count || 0).toLocaleString('en-US')} rows • {(activeTableObj.columns || []).length} columns
+                          {(activeTableObj.columns || []).length} columns
                         </div>
                       </div>
                       <span
@@ -452,97 +456,157 @@ export default function ArInvoiceReadinessPage() {
               </div>
             )}
 
-            {activeTab === 'tables' && (
-              <div className="p-5 sm:p-6 space-y-4">
-                {(data?.tables || []).map((t) => (
-                  <div
-                    key={t.table_name}
-                    className={`rounded-xl border overflow-hidden ${
-                      isDark ? 'border-slate-800 bg-slate-950/40' : 'border-slate-200 bg-white'
-                    }`}
-                  >
-                    <div
-                      className={`px-4 py-3 border-b flex items-center justify-between ${
-                        isDark ? 'border-slate-800' : 'border-slate-200/70'
-                      }`}
-                    >
-                      <div>
-                        <div className={`text-xs font-mono font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                          {NODE_POSITIONS[t.table_name]?.title || t.table_name}{' '}
-                          <span className="text-slate-400 font-normal">({t.role})</span>
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {Number(t.row_count || 0).toLocaleString('en-US')} rows • {(t.columns || []).length} columns
-                        </div>
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                          t.exists
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                            : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+            {activeTab === 'tables' && (() => {
+              const allTables = data?.tables || [];
+              const missingCount = allTables.filter((t) => !t.exists).length;
+              const filteredTables = allTables.filter((t) => {
+                if (tableFilter === 'missing') return !t.exists;
+                if (tableFilter === 'custom') return (t.custom_columns || []).length > 0;
+                return true;
+              });
+              const toggleExpand = (name) => {
+                setExpandedTables((prev) => ({ ...prev, [name]: !prev[name] }));
+              };
+
+              return (
+                <div className="p-5 sm:p-6 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { id: 'all', label: `All Tables (${allTables.length})` },
+                      { id: 'missing', label: `Missing Only (${missingCount})` },
+                      { id: 'custom', label: 'Custom AdyaGo Schema' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setTableFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                          tableFilter === f.id
+                            ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+                            : isDark
+                              ? 'bg-slate-900 border-slate-800 text-slate-400'
+                              : 'bg-white border-slate-200 text-slate-600'
                         }`}
                       >
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>{t.exists ? 'Ready' : 'Missing'}</span>
-                      </span>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs font-mono">
-                        <thead className={isDark ? 'bg-slate-950/60 text-slate-400' : 'bg-slate-50 text-slate-500'}>
-                          <tr className={`text-[10px] uppercase border-b ${isDark ? 'border-slate-800' : 'border-slate-200/70'}`}>
-                            <th className="py-2 px-4 text-left">Column</th>
-                            <th className="py-2 px-4 text-left">Key / Role</th>
-                            <th className="py-2 px-4 text-left">Category</th>
-                            <th className="py-2 px-4 text-right">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className={`divide-y ${isDark ? 'divide-slate-800/80' : 'divide-slate-100'}`}>
-                          {(t.key_columns || []).map((col, idx) => {
-                            const isPK = idx === 0;
-                            const isFK = !isPK && col.endsWith('_id');
-                            const isCustom = (t.custom_columns || []).includes(col);
-                            const existsInDb = (t.columns || []).includes(col);
-                            return (
-                              <tr key={col} className={isDark ? 'hover:bg-slate-900/40' : 'hover:bg-slate-50/70'}>
-                                <td className={`py-2 px-4 font-semibold flex items-center gap-1.5 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                                  {isPK && <KeyRound className="w-3 h-3 text-amber-500 shrink-0" />}
-                                  {!isPK && isFK && <Link2 className="w-3 h-3 text-cyan-500 shrink-0" />}
-                                  <span>{col}</span>
-                                  {isCustom && (
-                                    <span className="ml-1 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                                      Custom
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-2 px-4 text-cyan-500">
-                                  {isPK ? 'Primary Key (PK)' : isFK ? 'Foreign Key (FK)' : '-'}
-                                </td>
-                                <td className="py-2 px-4 text-slate-500 dark:text-slate-400">
-                                  {isCustom ? 'Custom Column (AR Invoice)' : 'Standard iDempiere Column'}
-                                </td>
-                                <td className="py-2 px-4 text-right">
-                                  <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                      existsInDb
-                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                        : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                                    }`}
-                                  >
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    <span>{existsInDb ? 'Ready' : 'Missing'}</span>
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                        {f.label}
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+
+                  <div className="space-y-3">
+                    {filteredTables.map((t) => {
+                      const isOpen = Boolean(expandedTables[t.table_name]);
+                      return (
+                        <div
+                          key={t.table_name}
+                          className={`rounded-2xl border overflow-hidden ${
+                            isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleExpand(t.table_name)}
+                            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {isOpen ? (
+                                <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                              )}
+                              <Database className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-sm font-bold">
+                                    {NODE_POSITIONS[t.table_name]?.title || t.table_name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">{(t.columns || []).length} columns</span>
+                                </div>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{t.role}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3 flex-shrink-0">
+                              <span className="hidden sm:inline text-[11px] text-slate-400">
+                                DB: {t.exists ? 'OK' : 'Missing'}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                  t.exists
+                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                    : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                }`}
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>{t.exists ? 'Ready' : 'Missing'}</span>
+                              </span>
+                            </div>
+                          </button>
+
+                          {isOpen && (
+                            <div className="border-t border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+                              <table className="w-full text-xs">
+                                <thead className={isDark ? 'bg-slate-950/70 text-slate-400' : 'bg-slate-50 text-slate-500'}>
+                                  <tr>
+                                    <th className="text-left px-5 py-2.5 font-semibold">Column</th>
+                                    <th className="text-left px-4 py-2.5 font-semibold">Key / Role</th>
+                                    <th className="text-left px-4 py-2.5 font-semibold">Category</th>
+                                    <th className="text-left px-4 py-2.5 font-semibold">DB</th>
+                                    <th className="text-right px-5 py-2.5 font-semibold">Status</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/80">
+                                  {(t.key_columns || []).map((col, idx) => {
+                                    const isPK = idx === 0;
+                                    const isFK = !isPK && col.endsWith('_id');
+                                    const isCustom = (t.custom_columns || []).includes(col);
+                                    const existsInDb = (t.columns || []).includes(col);
+                                    return (
+                                      <tr key={col}>
+                                        <td className="px-5 py-2.5 font-mono font-semibold">
+                                          <span className="inline-flex items-center gap-1.5">
+                                            {isPK && <KeyRound className="w-3 h-3 text-amber-500 shrink-0" />}
+                                            {!isPK && isFK && <Link2 className="w-3 h-3 text-cyan-500 shrink-0" />}
+                                            <span>{col}</span>
+                                            {isCustom && (
+                                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                                Custom
+                                              </span>
+                                            )}
+                                          </span>
+                                        </td>
+                                        <td className="px-4 py-2.5 font-mono text-cyan-500">
+                                          {isPK ? 'Primary Key (PK)' : isFK ? 'Foreign Key (FK)' : '-'}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">
+                                          {isCustom ? 'Custom Column (AR Invoice)' : 'Standard iDempiere Column'}
+                                        </td>
+                                        <td className="px-4 py-2.5">{existsInDb ? 'Yes' : 'No'}</td>
+                                        <td className="px-5 py-2.5 text-right">
+                                          <span
+                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                              existsInDb
+                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                                : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                            }`}
+                                          >
+                                            <CheckCircle2 className="w-3 h-3" />
+                                            <span>{existsInDb ? 'Ready' : 'Missing'}</span>
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {activeTab === 'config' && (
               <div className="p-5 sm:p-6 space-y-6">

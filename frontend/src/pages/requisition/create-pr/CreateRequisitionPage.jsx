@@ -104,6 +104,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
 
   // Master options state
   const [options, setOptions] = useState(null);
+  const [moduleConfig, setModuleConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [invalidToken, setInvalidToken] = useState(false);
 
@@ -704,13 +705,30 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
     }
   };
 
+  // Load static module config from /requisitions/readiness
+  useEffect(() => {
+    requisitionApi
+      .getModuleConfig()
+      .then((res) => {
+        const params = res?.data?.parameters;
+        if (params) {
+          setModuleConfig(params);
+          if (isNew && params.default_priority_rule) {
+            setPriorityRule(String(params.default_priority_rule));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isNew]);
+
   const handleFileUpload = async (e) => {
     const files = e.target.files || e.dataTransfer?.files;
     if (!files || files.length === 0) return;
 
     const file = files[0];
-    if (file.size > 10 * 1024 * 1024) {
-      setAttachmentError('File size exceeds the 10 MB limit.');
+    const maxMB = moduleConfig?.max_attachment_size_mb || 10;
+    if (file.size > maxMB * 1024 * 1024) {
+      setAttachmentError(`File size exceeds the ${maxMB} MB limit configured in System Configs.`);
       return;
     }
 
@@ -2749,7 +2767,7 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}
                     >
-                      Upload specifications, quotes, or contracts (max 10MB)
+                      Upload specifications, quotes, or contracts (max {moduleConfig?.max_attachment_size_mb || 10}MB)
                     </p>
                   </div>
 

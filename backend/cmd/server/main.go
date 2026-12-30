@@ -31,6 +31,7 @@ import (
 	"factoryhub-go/internal/deliveryschedule"
 	"factoryhub-go/internal/customershipment"
 	"factoryhub-go/internal/arinvoice"
+	"factoryhub-go/internal/arreceipt"
 	"factoryhub-go/internal/security"
 
 	"github.com/gin-contrib/cors"
@@ -92,6 +93,10 @@ func main() {
 	// Initialize AR Invoice module
 	arInvoiceService := arinvoice.NewService(dbInstance, idempiereClient)
 	arInvoiceHandler := arinvoice.NewHandler(arInvoiceService)
+
+	// Initialize AR Receipt module
+	arReceiptService := arreceipt.NewService(dbInstance, idempiereClient)
+	arReceiptHandler := arreceipt.NewHandler(arReceiptService)
 
 	// Initialize Material Receipt (Create GR) module
 	receiptService := receipt.NewService(dbInstance, idempiereClient)
@@ -177,6 +182,7 @@ func main() {
 		deliveryScheduleHandler.RegisterRoutes(protected)
 		customerShipmentHandler.RegisterRoutes(protected)
 		arInvoiceHandler.RegisterRoutes(protected)
+		arReceiptHandler.RegisterRoutes(protected)
 		receiptHandler.RegisterRoutes(protected)
 		apInvoiceHandler.RegisterRoutes(protected)
 		apPaymentHandler.RegisterRoutes(protected)

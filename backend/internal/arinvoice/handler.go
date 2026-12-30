@@ -50,6 +50,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		ar.POST("/:id/attachments", h.UploadAttachment)
 		ar.GET("/:id/attachments/:filename", h.DownloadAttachment)
 		ar.DELETE("/:id/attachments/:filename", h.DeleteAttachment)
+		ar.GET("/:id/audit-logs", h.GetAuditLogs)
 	}
 }
 
@@ -338,8 +339,11 @@ func (h *Handler) UploadAttachment(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-	const maxMB = 10
-	if header.Size > maxMB*1024*1024 {
+	maxMB := 10
+	if cfg, cfgErr := h.service.GetARModuleConfig(); cfgErr == nil && cfg != nil && cfg.MaxAttachmentSizeMB > 0 {
+		maxMB = cfg.MaxAttachmentSizeMB
+	}
+	if header.Size > int64(maxMB)*1024*1024 {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": fmt.Sprintf("File size exceeds the %dMB limit", maxMB)})
 		return
 	}
@@ -388,6 +392,20 @@ func (h *Handler) DeleteAttachment(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "Attachment deleted successfully"})
+}
+
+func (h *Handler) GetAuditLogs(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid invoice ID"})
+		return
+	}
+	items, err := h.service.GetAuditLogs(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": items})
 }
 
 func (h *Handler) GetPrintTemplates(c *gin.Context) {

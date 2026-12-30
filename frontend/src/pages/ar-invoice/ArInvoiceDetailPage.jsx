@@ -18,6 +18,7 @@ import CustomDatePicker from '../../components/ui/CustomDatePicker';
 import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal';
 import PdfJsViewer from '../../components/common/PdfJsViewer';
 import ImportShipmentLinesModal from './components/ImportShipmentLinesModal';
+import ArInvoiceAuditLogsTab from './components/ArInvoiceAuditLogsTab';
 import {
   ArrowLeft,
   Save,
@@ -51,6 +52,7 @@ import {
   BookOpen,
   MessageSquare,
   ArrowUpDown,
+  History,
 } from 'lucide-react';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -112,6 +114,7 @@ export default function ArInvoiceDetailPage() {
   const [lines, setLines] = useState([]);
   const [attachments, setAttachments] = useState([]);
   const [chatCount, setChatCount] = useState(0);
+  const [auditCount, setAuditCount] = useState(0);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'header');
   const [linesSearch, setLinesSearch] = useState('');
   const [linesSortCol, setLinesSortCol] = useState('line');
@@ -287,14 +290,19 @@ export default function ArInvoiceDetailPage() {
         setOptions(res.data);
         if (isNew) {
           const defaultDocType =
+            res.data.default_doc_type_id ||
             res.data.doc_types?.find((d) => Number(d.id) === 1000002)?.id ||
             res.data.doc_types?.[0]?.id ||
             1000002;
+          const defaultCurrency =
+            res.data.default_currency_id ||
+            res.data.currencies?.[0]?.id ||
+            '';
           setForm((prev) => ({
             ...prev,
             ad_org_id: prev.ad_org_id || res.data.organizations?.[0]?.id || '',
             c_doctype_id: prev.c_doctype_id || defaultDocType,
-            c_currency_id: prev.c_currency_id || res.data.currencies?.[0]?.id || '',
+            c_currency_id: prev.c_currency_id || defaultCurrency,
             c_paymentterm_id: prev.c_paymentterm_id || res.data.payment_terms?.[0]?.id || '',
             c_tax_id: prev.c_tax_id || res.data.taxes?.[0]?.id || '',
           }));
@@ -518,6 +526,7 @@ export default function ArInvoiceDetailPage() {
   };
 
   const openAddLineForm = () => {
+    const defaultWhtRate = Number(options?.module_config?.default_withholding_rate ?? 2);
     setEditingLine(null);
     setLineForm({
       mode: 'product',
@@ -527,7 +536,7 @@ export default function ArInvoiceDetailPage() {
       unit_price: formatNum(0, curPrecision),
       c_tax_id: form.c_tax_id || '',
       is_withholding: false,
-      withholding_rate: 2,
+      withholding_rate: defaultWhtRate,
       uom_precision: 0,
       uom_name: 'Each',
       description: '',
@@ -874,60 +883,64 @@ export default function ArInvoiceDetailPage() {
           }`}
         >
           {/* Top Tab Bar */}
-          <div className={`px-6 border-b flex items-center gap-6 overflow-x-auto ${isDark ? 'border-slate-800' : 'border-slate-200/80'}`}>
+          <div className={`px-4 sm:px-6 border-b flex items-center gap-4 sm:gap-6 overflow-x-auto ${isDark ? 'border-slate-800' : 'border-slate-200/80'}`}>
             <button
               type="button"
+              title="Header Details"
               onClick={() => handleTabChange('header')}
-              className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+              className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                 activeTab === 'header'
                   ? 'border-cyan-500 text-cyan-500'
                   : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Header Details</span>
+              <FileText className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <span className="hidden sm:inline">Header Details</span>
             </button>
 
             {!isNew && (
               <>
                 <button
                   type="button"
+                  title="Invoice Lines"
                   onClick={() => handleTabChange('lines')}
-                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                     activeTab === 'lines'
                       ? 'border-cyan-500 text-cyan-500'
                       : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                   }`}
                 >
-                  <Receipt className="w-3.5 h-3.5" />
-                  <span>Invoice Lines</span>
+                  <Receipt className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span className="hidden sm:inline">Invoice Lines</span>
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-cyan-500/15 text-cyan-500">{lines.length}</span>
                 </button>
 
                 <button
                   type="button"
+                  title="Journals"
                   onClick={() => handleTabChange('journals')}
-                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                     activeTab === 'journals'
                       ? 'border-cyan-500 text-cyan-500'
                       : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                   }`}
                 >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Journals</span>
+                  <BookOpen className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span className="hidden sm:inline">Journals</span>
                 </button>
 
                 <button
                   type="button"
+                  title="Attachments"
                   onClick={() => handleTabChange('attachments')}
-                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                     activeTab === 'attachments'
                       ? 'border-cyan-500 text-cyan-500'
                       : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                   }`}
                 >
-                  <Paperclip className="w-3.5 h-3.5" />
-                  <span>Attachments</span>
+                  <Paperclip className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span className="hidden sm:inline">Attachments</span>
                   {attachments.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-cyan-500/15 text-cyan-500">{attachments.length}</span>
                   )}
@@ -935,17 +948,35 @@ export default function ArInvoiceDetailPage() {
 
                 <button
                   type="button"
+                  title="Discussion"
                   onClick={() => handleTabChange('chat')}
-                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
                     activeTab === 'chat'
                       ? 'border-cyan-500 text-cyan-500'
                       : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                   }`}
                 >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Discussion</span>
+                  <MessageSquare className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span className="hidden sm:inline">Discussion</span>
                   {chatCount > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-cyan-500/15 text-cyan-500">{chatCount}</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  title="Audit Trail"
+                  onClick={() => handleTabChange('audit')}
+                  className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-1.5 sm:gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                    activeTab === 'audit'
+                      ? 'border-cyan-500 text-cyan-500'
+                      : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                  }`}
+                >
+                  <History className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span className="hidden sm:inline">Audit Trail</span>
+                  {auditCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-cyan-500/15 text-cyan-500">{auditCount}</span>
                   )}
                 </button>
               </>
@@ -965,6 +996,8 @@ export default function ArInvoiceDetailPage() {
                     ? 'Refreshing Attachments...'
                     : activeTab === 'chat'
                     ? 'Refreshing Discussion...'
+                    : activeTab === 'audit'
+                    ? 'Refreshing Audit Trail...'
                     : 'Refreshing Header Details...'
                 }
               />
@@ -2119,14 +2152,12 @@ export default function ArInvoiceDetailPage() {
           )}
 
           {activeTab === 'journals' && !isNew && (
-            <div className="p-4 sm:p-6">
-              <PaymentJournalsTab
-                paymentId={invoiceId}
-                isDark={isDark}
-                fetchJournals={apInvoiceApi.getJournals}
-                onRepost={apInvoiceApi.repostInvoice}
-              />
-            </div>
+            <PaymentJournalsTab
+              paymentId={invoiceId}
+              isDark={isDark}
+              fetchJournals={apInvoiceApi.getJournals}
+              onRepost={apInvoiceApi.repostInvoice}
+            />
           )}
 
           {activeTab === 'attachments' && !isNew && (
@@ -2137,7 +2168,7 @@ export default function ArInvoiceDetailPage() {
                     Document Attachments ({attachments.length})
                   </h4>
                   <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-                    Upload tax invoices, delivery receipts, or supporting documents (max 10MB)
+                    Upload tax invoices, delivery receipts, or supporting documents (max {options?.module_config?.max_attachment_size_mb || 10}MB)
                   </p>
                 </div>
                 <label className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white text-xs font-mono font-bold shadow-md cursor-pointer transition">
@@ -2151,6 +2182,11 @@ export default function ArInvoiceDetailPage() {
                       const f = e.target.files?.[0];
                       e.target.value = '';
                       if (!f) return;
+                      const maxMB = options?.module_config?.max_attachment_size_mb || 10;
+                      if (f.size > maxMB * 1024 * 1024) {
+                        showToast(`File size exceeds the ${maxMB}MB limit.`, 'error');
+                        return;
+                      }
                       setAttUploading(true);
                       try {
                         await arInvoiceApi.uploadAttachment(invoiceId, f);
@@ -2315,6 +2351,16 @@ export default function ArInvoiceDetailPage() {
                     }`;
                   },
                 }}
+              />
+            </div>
+          )}
+
+          {activeTab === 'audit' && !isNew && (
+            <div className="p-4 sm:p-6">
+              <ArInvoiceAuditLogsTab
+                invoiceId={invoiceId}
+                isDark={isDark}
+                onTotalLogsChange={setAuditCount}
               />
             </div>
           )}

@@ -138,14 +138,17 @@ type InvoiceLinesResponse struct {
 }
 
 type MasterOptionsResponse struct {
-	Organizations []MasterOption `json:"organizations"`
-	DocTypes      []MasterOption `json:"doc_types"`
-	Customers     []MasterOption `json:"customers"`
-	Currencies    []MasterOption `json:"currencies"`
-	PaymentTerms  []MasterOption `json:"payment_terms"`
-	Taxes         []MasterOption `json:"taxes"`
-	Projects      []MasterOption `json:"projects"`
-	Charges       []MasterOption `json:"charges"`
+	Organizations     []MasterOption        `json:"organizations"`
+	DocTypes          []MasterOption        `json:"doc_types"`
+	Customers         []MasterOption        `json:"customers"`
+	Currencies        []MasterOption        `json:"currencies"`
+	PaymentTerms      []MasterOption        `json:"payment_terms"`
+	Taxes             []MasterOption        `json:"taxes"`
+	Projects          []MasterOption        `json:"projects"`
+	Charges           []MasterOption        `json:"charges"`
+	DefaultDocTypeID  int                   `json:"default_doc_type_id"`
+	DefaultCurrencyID int                   `json:"default_currency_id"`
+	ModuleConfig      *ARModuleStaticConfig `json:"module_config,omitempty"`
 }
 
 type ShipmentLineOption struct {

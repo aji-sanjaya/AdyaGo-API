@@ -382,6 +382,17 @@ export function PaymentAttachmentsTab({ paymentId, isDark, isReadOnly, onCountCh
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [maxAttachmentMB, setMaxAttachmentMB] = useState(10);
+
+  useEffect(() => {
+    apPaymentApi
+      .getModuleConfig()
+      .then((res) => {
+        const mb = res?.data?.parameters?.max_attachment_size_mb;
+        if (mb > 0) setMaxAttachmentMB(mb);
+      })
+      .catch(() => {});
+  }, []);
   const [previewItem, setPreviewItem] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const fileInputRef = useRef(null);
@@ -481,7 +492,7 @@ export function PaymentAttachmentsTab({ paymentId, isDark, isReadOnly, onCountCh
             Document Attachments ({attachments.length})
           </h4>
           <p className={`text-[11px] font-mono mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Upload payment vouchers, transfer proofs, or supporting documents (max 10MB)
+            Upload payment vouchers, transfer proofs, or supporting documents (max {maxAttachmentMB}MB)
           </p>
         </div>
 

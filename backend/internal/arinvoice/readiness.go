@@ -42,7 +42,6 @@ type ARReadinessTable struct {
 	TableName     string   `json:"table_name"`
 	Role          string   `json:"role"`
 	Exists        bool     `json:"exists"`
-	RowCount      int64    `json:"row_count"`
 	Columns       []string `json:"columns"`
 	KeyColumns    []string `json:"key_columns"`
 	CustomColumns []string `json:"custom_columns"`
@@ -283,7 +282,6 @@ func (s *Service) GetReadiness() (*ARReadinessResponse, error) {
 		t.Exists = exists
 		if exists {
 			readyCount++
-			_ = s.db.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s`, sp.name)).Scan(&t.RowCount)
 			colQuery := `
 				SELECT column_name FROM information_schema.columns
 				WHERE table_name = $1

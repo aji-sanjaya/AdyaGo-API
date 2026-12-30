@@ -508,8 +508,12 @@ func (h *Handler) UploadAttachment(c *gin.Context) {
 		return
 	}
 
-	// Security verification: extension whitelist, magic bytes, path traversal sanitization, max size
-	sanitizedFilename, _, err := security.ValidateAttachment(fileHeader.Filename, fileBytes, 10*1024*1024)
+	// Security verification: extension whitelist, magic bytes, path traversal sanitization, max size from System Configs
+	maxMB := 10
+	if cfgRes, cfgErr := h.service.GetPRModuleStaticConfig(); cfgErr == nil && cfgRes != nil && cfgRes.Parameters.MaxAttachmentSizeMB > 0 {
+		maxMB = cfgRes.Parameters.MaxAttachmentSizeMB
+	}
+	sanitizedFilename, _, err := security.ValidateAttachment(fileHeader.Filename, fileBytes, int64(maxMB)*1024*1024)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,

@@ -365,13 +365,17 @@ func (h *Handler) UploadAttachment(c *gin.Context) {
 	}
 	defer file.Close()
 
-	fb, err := io.ReadAll(io.LimitReader(file, 11*1024*1024))
+	maxMB := 10
+	if cfgRes, cfgErr := h.service.GetGRModuleStaticConfig(); cfgErr == nil && cfgRes != nil && cfgRes.Parameters.MaxAttachmentSizeMB > 0 {
+		maxMB = cfgRes.Parameters.MaxAttachmentSizeMB
+	}
+	fb, err := io.ReadAll(io.LimitReader(file, int64(maxMB+1)*1024*1024))
 	if err != nil || len(fb) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Empty or unreadable file."})
 		return
 	}
 
-	sanitizedName, _, vErr := security.ValidateAttachment(header.Filename, fb, 10*1024*1024)
+	sanitizedName, _, vErr := security.ValidateAttachment(header.Filename, fb, int64(maxMB)*1024*1024)
 	if vErr != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": vErr.Error()})
 		return

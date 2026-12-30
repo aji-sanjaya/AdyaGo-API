@@ -1,6 +1,7 @@
 package appayment
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -356,6 +357,14 @@ func (h *Handler) UploadAttachment(c *gin.Context) {
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "File is required"})
+		return
+	}
+	maxMB := 10
+	if cfgRes, cfgErr := h.service.GetModuleStaticConfig(); cfgErr == nil && cfgRes != nil && cfgRes.Parameters.MaxAttachmentSizeMB > 0 {
+		maxMB = cfgRes.Parameters.MaxAttachmentSizeMB
+	}
+	if fileHeader.Size > int64(maxMB)*1024*1024 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("File size exceeds the %dMB limit configured in System Configs", maxMB)})
 		return
 	}
 	f, err := fileHeader.Open()

@@ -464,52 +464,55 @@ export default function GrReadinessPage() {
           subtext="Authenticating schema, dictionary metadata & live configurations from Enterprise Core Engine"
         />
       ) : (
-        <div className="w-full min-w-0 max-w-full space-y-5">
-        {/* Header Bar */}
+        <div className="max-w-[1600px] mx-auto space-y-5">
+        {/* Top Header Card (matching /ar-invoice/readiness) */}
         <div
-          className={`rounded-2xl border p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+          className={`rounded-3xl border px-5 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
             isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
           }`}
         >
-          <div className="flex items-start gap-3.5">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={() => navigate('/material-receipts')}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+              className={`p-2.5 rounded-xl border transition cursor-pointer ${
                 isDark
-                  ? 'border-slate-700 hover:bg-slate-800 text-slate-300'
-                  : 'border-slate-200 hover:bg-slate-100 text-slate-600'
+                  ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               }`}
               title="Back to Material Receipts"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight">
-                  Material Receipt Schema &amp; Configuration Readiness
+              <div className="flex items-center gap-2 text-[10px] font-mono font-bold tracking-widest uppercase text-cyan-500">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>READ-ONLY IDEMPIERE DIAGNOSTICS</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                <h1 className={`text-xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  Material Receipt — Schema &amp; ERD Readiness
                 </h1>
                 {report && <StatusBadge status={report.overall_status} />}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Verify iDempiere tables, columns, dictionary metadata, and required configurations for{' '}
-                <code className="font-mono font-semibold">/material-receipts</code> before production use.
+              <p className="text-xs font-mono text-slate-400">
+                Interactive ERD, live PostgreSQL table verification, and system configuration
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={loadReadiness}
               disabled={loading}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                 isDark
-                  ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+                  ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-cyan-500 ${loading ? 'animate-spin' : ''}`} />
               <span>Re-Check</span>
             </button>
 
@@ -517,7 +520,7 @@ export default function GrReadinessPage() {
               type="button"
               onClick={handleSync}
               disabled={syncing || loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-mono font-bold bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white shadow-sm transition cursor-pointer disabled:opacity-50"
             >
               {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               <span>Sync Schema</span>
@@ -527,7 +530,7 @@ export default function GrReadinessPage() {
               type="button"
               onClick={handleDownload2Pack}
               disabled={downloadingZip || loading}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer ${
                 isDark
                   ? 'border-indigo-500/40 bg-indigo-950/40 hover:bg-indigo-900/50 text-indigo-300'
                   : 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
@@ -663,29 +666,31 @@ export default function GrReadinessPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
-          {[
-            { id: 'erd', label: 'ERD Diagram', Icon: GitBranch },
-            { id: 'tables', label: 'Tables & Columns', Icon: Table2 },
-            { id: 'configs', label: 'Configurations', Icon: SlidersHorizontal },
-          ].map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                activeTab === id
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : isDark
-                  ? 'text-slate-300 hover:bg-slate-800'
-                  : 'text-slate-600 hover:bg-white'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+        {/* Unified Tabbed Card (matching /ar-invoice/readiness) */}
+        <div className={`rounded-3xl border overflow-hidden ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200 shadow-sm'}`}>
+          <div className={`px-6 border-b flex items-center gap-6 overflow-x-auto ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+            {[
+              { id: 'erd', label: 'Interactive ERD', Icon: GitBranch },
+              { id: 'tables', label: `Tables & Columns (${report?.tables?.length || 0})`, Icon: Table2 },
+              { id: 'configs', label: 'System Configs', Icon: SlidersHorizontal },
+            ].map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`py-3.5 text-xs font-mono font-bold inline-flex items-center gap-2 border-b-2 transition cursor-pointer whitespace-nowrap ${
+                  activeTab === id
+                    ? 'border-cyan-500 text-cyan-500'
+                    : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="p-5 sm:p-6">
 
         {report && activeTab === 'erd' && (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -1084,6 +1089,8 @@ export default function GrReadinessPage() {
             )}
           </div>
         )}
+          </div>
+        </div>
         </div>
       )}
     </ModuleLayout>

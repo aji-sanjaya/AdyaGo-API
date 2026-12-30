@@ -377,6 +377,17 @@ export function ApInvoiceAttachmentsTab({
   const fileRef = useRef(null);
   const [attPendingDelete, setAttPendingDelete] = useState(null);
   const [deletingAtt, setDeletingAtt] = useState(false);
+  const [maxAttachmentMB, setMaxAttachmentMB] = useState(10);
+
+  useEffect(() => {
+    apInvoiceApi
+      .getModuleConfig()
+      .then((res) => {
+        const mb = res?.data?.parameters?.max_attachment_size_mb;
+        if (mb > 0) setMaxAttachmentMB(mb);
+      })
+      .catch(() => {});
+  }, []);
   const [previewItem, setPreviewItem] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
 
@@ -434,7 +445,7 @@ export function ApInvoiceAttachmentsTab({
             Document Attachments ({attachments.length})
           </h4>
           <p className={`text-[11px] font-mono mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Upload vendor invoices, tax invoices (Faktur Pajak), or supporting scans (max 10MB)
+            Upload vendor invoices, tax invoices (Faktur Pajak), or supporting scans (max {maxAttachmentMB}MB)
           </p>
         </div>
 

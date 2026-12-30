@@ -165,7 +165,12 @@ export default function ArInvoiceListPage() {
     arInvoiceApi
       .getMasterOptions({ client_id: clientId })
       .then((res) => {
-        if (res?.success) setOptions(res.data);
+        if (res?.success) {
+          setOptions(res.data);
+          if (!saved.perPage && res.data?.module_config?.default_page_limit > 0) {
+            setPerPage(res.data.module_config.default_page_limit);
+          }
+        }
       })
       .catch(() => {});
   }, [clientId]);

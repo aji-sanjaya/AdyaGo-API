@@ -21,6 +21,8 @@ import {
   FileCode2,
   Loader2,
   Save,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 
 function StatusBadge({ status }) {
@@ -284,6 +286,8 @@ export default function ApPaymentReadinessPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('erd');
   const [selectedTable, setSelectedTable] = useState('c_payment');
+  const [tableFilter, setTableFilter] = useState('all');
+  const [expandedTables, setExpandedTables] = useState({ c_payment: true, c_paymentallocate: true });
   const [staticCfgMeta, setStaticCfgMeta] = useState(null);
   const [staticParams, setStaticParams] = useState(null);
   const [savingParams, setSavingParams] = useState(false);
@@ -360,6 +364,23 @@ export default function ApPaymentReadinessPage() {
     return (report?.tables || []).find((t) => t.table_name === selectedTable) || null;
   }, [report, selectedTable]);
 
+  const missingTablesCount = useMemo(() => {
+    return (report?.tables || []).filter((t) => t.status !== 'READY').length;
+  }, [report]);
+
+  const filteredTables = useMemo(() => {
+    const list = report?.tables || [];
+    if (tableFilter === 'missing') return list.filter((t) => t.status !== 'READY');
+    if (tableFilter === 'custom') {
+      return list.filter((t) => t.is_custom || (t.columns || []).some((c) => c.is_custom));
+    }
+    return list;
+  }, [report, tableFilter]);
+
+  const toggleExpand = (name) => {
+    setExpandedTables((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
+
   return (
     <ModuleLayout title="AP Payment Schema & Readiness">
       <div className="max-w-[1600px] mx-auto space-y-5">
@@ -369,47 +390,45 @@ export default function ApPaymentReadinessPage() {
             isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
           }`}
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-start gap-3">
             <button
               type="button"
               onClick={() => navigate('/ap-payment')}
-              className={`p-2.5 rounded-xl border transition cursor-pointer ${
+              className={`mt-0.5 p-2 rounded-xl border transition cursor-pointer ${
                 isDark
                   ? 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
                   : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               }`}
+              title="Back to AP Payment"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <div className="flex items-center gap-2 text-[10px] font-mono font-bold tracking-widest uppercase text-indigo-500">
+              <div className="flex items-center gap-2 text-[10px] font-mono font-bold tracking-widest uppercase text-cyan-500">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>IDEMPIERE SCHEMA &amp; ERD INSPECTOR</span>
+                <span>READ-ONLY IDEMPIERE DIAGNOSTICS</span>
               </div>
               <h1 className={`text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                AP Payment Readiness
+                AP Payment Readiness &amp; Schema Inspector
               </h1>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Verify C_Payment, C_PaymentAllocate, Bank Information columns, and reference configurations.
+                Interactive ERD, live schema check (C_Payment, C_PaymentAllocate, Bank Info), and AP Payment system configurations.
               </p>
             </div>
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.96 }}
-            type="button"
-            onClick={() => fetchReadiness(true)}
-            disabled={refreshing || loading}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl border text-xs font-mono font-semibold transition cursor-pointer self-start sm:self-center ${
-              isDark
-                ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
-                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-            }`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-cyan-500 ${refreshing || loading ? 'animate-spin' : ''}`} />
-            <span>Re-Check</span>
-          </motion.button>
+          <div className="flex items-center gap-2.5 self-start sm:self-center">
+            {report && <StatusBadge status={report.overall_status} />}
+            <button
+              type="button"
+              onClick={() => fetchReadiness(true)}
+              disabled={refreshing || loading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-mono font-bold text-white bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 shadow-md shadow-blue-500/20 transition cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loading ? 'animate-spin' : ''}`} />
+              <span>Sync Schema</span>
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -473,30 +492,40 @@ export default function ApPaymentReadinessPage() {
               })}
             </div>
 
-            {/* Tabs */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
-              {[
-                { id: 'erd', label: 'ERD Diagram', Icon: GitBranch },
-                { id: 'tables', label: 'Tables & Columns', Icon: Table2 },
-                { id: 'configs', label: 'Configurations', Icon: Settings },
-              ].map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    activeTab === id
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : isDark
-                        ? 'text-slate-300 hover:bg-slate-800'
-                        : 'text-slate-600 hover:bg-white'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+            {/* Unified Tabbed Card */}
+            <div
+              className={`rounded-3xl border overflow-hidden ${
+                isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
+              }`}
+            >
+              <div className={`px-5 pt-4 border-b flex items-center gap-1 overflow-x-auto ${isDark ? 'border-slate-800' : 'border-slate-200/80'}`}>
+                {[
+                  { id: 'erd', label: 'ERD Diagram', Icon: GitBranch },
+                  { id: 'tables', label: 'Tables & Columns', Icon: Table2 },
+                  { id: 'configs', label: 'System Configs', Icon: Settings },
+                ].map(({ id, label, Icon }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setActiveTab(id)}
+                      className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-mono font-bold border-b-2 transition cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'border-cyan-500 text-cyan-500'
+                          : isDark
+                            ? 'border-transparent text-slate-400 hover:text-slate-200'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="p-5 sm:p-6">
 
             {/* TAB: ERD (Interactive Diagram + Inspector Sidebar) */}
             {report && activeTab === 'erd' && (
@@ -571,59 +600,114 @@ export default function ApPaymentReadinessPage() {
 
             {/* TAB: TABLES & COLUMNS */}
             {report && activeTab === 'tables' && (
-              <div
-                className={`rounded-2xl border shadow-sm p-6 space-y-6 ${
-                  isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'
-                }`}
-              >
-                {(report?.tables || []).map((tbl) => (
-                  <div
-                    key={tbl.table_name}
-                    className={`rounded-xl border overflow-hidden ${
-                      isDark ? 'border-slate-800 bg-slate-950/30' : 'border-slate-200 bg-white'
-                    }`}
-                  >
-                    <div
-                      className={`px-4 py-3 border-b flex items-center justify-between ${
-                        isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-100 bg-slate-50'
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { id: 'all', label: `All Tables (${(report.tables || []).length})` },
+                    { id: 'missing', label: `Missing Only (${missingTablesCount})` },
+                    { id: 'custom', label: 'Custom AdyaGo Schema' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setTableFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        tableFilter === f.id
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+                          : isDark
+                            ? 'bg-slate-900 border-slate-800 text-slate-400'
+                            : 'bg-white border-slate-200 text-slate-600'
                       }`}
                     >
-                      <div>
-                        <span className="text-xs font-mono font-bold text-blue-600 dark:text-cyan-400">
-                          {tbl.display_name || tbl.table_name}
-                        </span>
-                        <span className="text-xs text-slate-400 ml-2">— {tbl.description}</span>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-3">
+                  {filteredTables.map((tbl) => {
+                    const isOpen = Boolean(expandedTables[tbl.table_name]);
+                    return (
+                      <div
+                        key={tbl.table_name}
+                        className={`rounded-2xl border overflow-hidden ${
+                          isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200/80 shadow-sm'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleExpand(tbl.table_name)}
+                          className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {isOpen ? (
+                              <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                            )}
+                            <Database className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-sm font-bold">{tbl.display_name || tbl.table_name}</span>
+                                <span className="text-[11px] text-slate-400">{tbl.category}</span>
+                                {tbl.is_custom && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                    Custom Table
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{tbl.description}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 flex-shrink-0">
+                            <span className="hidden sm:inline text-[11px] text-slate-400">
+                              DB: {tbl.exists_in_db ? 'OK' : 'Missing'} · Dict: {tbl.exists_in_dict ? 'OK' : 'Missing'}
+                            </span>
+                            <StatusBadge status={tbl.status} />
+                          </div>
+                        </button>
+
+                        {isOpen && (
+                          <div className="border-t border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+                            <table className="w-full text-xs">
+                              <thead className={isDark ? 'bg-slate-950/70 text-slate-400' : 'bg-slate-50 text-slate-500'}>
+                                <tr>
+                                  <th className="text-left px-5 py-2.5 font-semibold">Column</th>
+                                  <th className="text-left px-4 py-2.5 font-semibold">Actual DB Type</th>
+                                  <th className="text-left px-4 py-2.5 font-semibold">DB</th>
+                                  <th className="text-left px-4 py-2.5 font-semibold">Note</th>
+                                  <th className="text-right px-5 py-2.5 font-semibold">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/80">
+                                {(tbl.columns || []).map((col) => (
+                                  <tr key={col.column_name}>
+                                    <td className="px-5 py-2.5 font-mono font-semibold">
+                                      <span className="inline-flex items-center gap-1.5">
+                                        {col.column_name}
+                                        {col.is_custom && (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                            Custom
+                                          </span>
+                                        )}
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-2.5 font-mono text-slate-500">{col.data_type || '-'}</td>
+                                    <td className="px-4 py-2.5">{col.exists ? 'Yes' : 'No'}</td>
+                                    <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">{col.note}</td>
+                                    <td className="px-5 py-2.5 text-right">
+                                      <StatusBadge status={col.status || (col.exists ? 'READY' : 'MISSING')} />
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
                       </div>
-                      <span className="text-[11px] font-mono font-semibold text-slate-400">
-                        {tbl.exists ? `${tbl.row_count.toLocaleString('en-US')} rows` : 'Missing'}
-                      </span>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs font-mono">
-                        <thead>
-                          <tr className={`border-b text-[10px] uppercase text-slate-400 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-                            <th className="text-left px-4 py-2">Column</th>
-                            <th className="text-left px-4 py-2">Data Type</th>
-                            <th className="text-left px-4 py-2">Note</th>
-                            <th className="text-right px-4 py-2">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className={`divide-y ${isDark ? 'divide-slate-800/60' : 'divide-slate-100'}`}>
-                          {(tbl.columns || []).map((col) => (
-                            <tr key={col.column_name}>
-                              <td className="px-4 py-2 font-semibold">{col.column_name}</td>
-                              <td className="px-4 py-2 text-slate-400">{col.data_type || '-'}</td>
-                              <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{col.note}</td>
-                              <td className="px-4 py-2 text-right">
-                                <StatusBadge status={col.status || (col.exists ? 'READY' : 'MISSING')} />
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ))}
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -829,6 +913,8 @@ export default function ApPaymentReadinessPage() {
                 )}
               </div>
             )}
+              </div>
+            </div>
           </>
         )}
       </div>

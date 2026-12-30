@@ -37,7 +37,6 @@ type ReadinessTableCheck struct {
 	ExistsInDict bool                   `json:"exists_in_dict"`
 	Status       string                 `json:"status"`
 	IsCustom     bool                   `json:"is_custom"`
-	RowCount     int64                  `json:"row_count"`
 	Columns      []ReadinessColumnCheck `json:"columns"`
 }
 
@@ -187,6 +186,9 @@ func (s *Service) GetReadiness(clientID int64) (*APPaymentReadinessReport, error
 				{"c_bpartner_id", true, false, "c_bpartner", false, "Vendor"},
 				{"grandtotal", true, false, "", false, "Grand Total"},
 				{"ispaid", true, false, "", false, "Paid Flag"},
+				{"bpinvoiceno", false, false, "", true, "Vendor Invoice No (Custom)"},
+				{"vatno", false, false, "", true, "Tax / VAT Invoice No (Custom)"},
+				{"datereceived", false, false, "", true, "Invoice Received Date (Custom)"},
 			},
 		},
 		{
@@ -263,7 +265,6 @@ func (s *Service) GetReadiness(clientID int64) (*APPaymentReadinessReport, error
 		if exists {
 			report.Summary.ReadyTables++
 			passedChecks++
-			_ = s.sqlDB().QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s`, sp.table)).Scan(&tc.RowCount)
 		}
 
 		colTypes := map[string]string{}

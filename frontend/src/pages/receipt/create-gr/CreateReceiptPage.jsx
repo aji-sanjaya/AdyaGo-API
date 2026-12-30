@@ -199,6 +199,7 @@ export default function CreateReceiptPage({ documentIdParam }) {
 
   // Attachments State
   const fileInputRef = useRef(null);
+  const [moduleConfig, setModuleConfig] = useState(null);
   const [attachments, setAttachments] = useState([]);
   const [loadingAttachments, setLoadingAttachments] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
@@ -794,14 +795,24 @@ export default function CreateReceiptPage({ documentIdParam }) {
     );
   };
 
+  useEffect(() => {
+    receiptApi
+      .getModuleConfig()
+      .then((res) => {
+        if (res?.data?.parameters) setModuleConfig(res.data.parameters);
+      })
+      .catch(() => {});
+  }, []);
+
   // Attachment Upload & Delete
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (e.target) e.target.value = '';
     if (!file || !targetId) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      setAttachmentError('File size exceeds maximum 10MB limit.');
+    const maxMB = moduleConfig?.max_attachment_size_mb || 10;
+    if (file.size > maxMB * 1024 * 1024) {
+      setAttachmentError(`File size exceeds maximum ${maxMB}MB limit configured in System Configs.`);
       return;
     }
 
@@ -2252,7 +2263,7 @@ export default function CreateReceiptPage({ documentIdParam }) {
                         isDark ? 'text-slate-400' : 'text-slate-500'
                       }`}
                     >
-                      Upload delivery notes, packing lists, or inspection photos (max 10MB)
+                      Upload delivery notes, packing lists, or inspection photos (max {moduleConfig?.max_attachment_size_mb || 10}MB)
                     </p>
                   </div>
 

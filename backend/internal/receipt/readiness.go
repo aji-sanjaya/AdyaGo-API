@@ -154,6 +154,8 @@ func grRequiredSpecs() []grTableSpec {
 				{name: "poreference", displayName: "POReference", expectedType: "varchar"},
 				{name: "c_project_id", displayName: "C_Project_ID", expectedType: "numeric"},
 				{name: "c_costcenter_id", displayName: "C_CostCenter_ID", expectedType: "numeric", adRefID: 19, fieldLength: 10, isCustom: true, fkTarget: "c_costcenter"},
+				{name: "adw_ad_user_checked_id", displayName: "ADW_AD_User_Checked_ID", expectedType: "numeric", adRefID: 18, fieldLength: 10, isCustom: true},
+				{name: "adw_ad_user_approved_id", displayName: "ADW_AD_User_Approved_ID", expectedType: "numeric", adRefID: 18, fieldLength: 10, isCustom: true},
 			},
 		},
 		{

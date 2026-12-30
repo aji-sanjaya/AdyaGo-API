@@ -155,6 +155,11 @@ func poRequiredSpecs() []poTableSpec {
 				{name: "c_costcenter_id", displayName: "C_CostCenter_ID", expectedType: "numeric", adRefID: 19, fieldLength: 10, isCustom: true, fkTarget: "c_costcenter"},
 				{name: "adw_ad_user_checked_id", displayName: "ADW_AD_User_Checked_ID", expectedType: "numeric", adRefID: 18, fieldLength: 10, isCustom: true},
 				{name: "adw_ad_user_approved_id", displayName: "ADW_AD_User_Approved_ID", expectedType: "numeric", adRefID: 18, fieldLength: 10, isCustom: true},
+				{name: "adw_checked_isapproved", displayName: "ADW_Checked_IsApproved", expectedType: "char", adRefID: 20, fieldLength: 1, isCustom: true},
+				{name: "adw_checked_date", displayName: "ADW_Checked_Date", expectedType: "timestamp", adRefID: 16, fieldLength: 7, isCustom: true},
+				{name: "adw_approve_isapproved", displayName: "ADW_Approve_IsApproved", expectedType: "char", adRefID: 20, fieldLength: 1, isCustom: true},
+				{name: "adw_approved_date", displayName: "ADW_Approved_Date", expectedType: "timestamp", adRefID: 16, fieldLength: 7, isCustom: true},
+				{name: "adw_withholdingamount", displayName: "ADW_WithholdingAmount", expectedType: "numeric", adRefID: 12, fieldLength: 22, isCustom: true},
 			},
 		},
 		{
@@ -175,6 +180,8 @@ func poRequiredSpecs() []poTableSpec {
 				{name: "linenetamt", displayName: "LineNetAmt", expectedType: "numeric"},
 				{name: "c_tax_id", displayName: "C_Tax_ID", expectedType: "numeric", fkTarget: "c_tax"},
 				{name: "adw_iswithholding", displayName: "ADW_IsWithholding", expectedType: "char", adRefID: 20, fieldLength: 1, isCustom: true},
+				{name: "adw_withholdingrate", displayName: "ADW_WithholdingRate", expectedType: "numeric", adRefID: 22, fieldLength: 22, isCustom: true},
+				{name: "adw_withholdingamount", displayName: "ADW_WithholdingAmount", expectedType: "numeric", adRefID: 12, fieldLength: 22, isCustom: true},
 			},
 		},
 		{

@@ -42,6 +42,7 @@ export const arInvoiceApi = {
       .then((r) => r.data),
   deleteAttachment: (id, filename) =>
     api.delete(`/ar-invoices/${id}/attachments/${encodeURIComponent(filename)}`).then((r) => r.data),
+  getAuditLogs: (id) => api.get(`/ar-invoices/${id}/audit-logs`).then((r) => r.data),
   getPrintTemplates: (params = {}) =>
     api.get('/ar-invoices/print-templates', { params }).then((r) => r.data),
   savePrintTemplates: (payload) =>

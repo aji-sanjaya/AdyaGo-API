@@ -1,0 +1,15 @@
+{
+  "module_name": "AR Receipt",
+  "default_doc_type_id": 1000008,
+  "default_doc_type_name": "AR Receipt",
+  "doc_base_type": "ARR",
+  "is_receipt": "Y",
+  "default_currency_iso": "IDR",
+  "default_payment_rule": "T",
+  "default_page_limit": 10,
+  "max_attachment_size_mb": 2,
+  "max_chat_image_size_mb": 5,
+  "auto_sync_pay_amt": true,
+  "file_path": "backend/config/ar_receipt_module_config.json",
+  "updated_at": "2026-12-30T12:19:25.672297Z"
+}

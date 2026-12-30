@@ -44,6 +44,9 @@ import CustomerShipmentReadinessPage from './pages/customer-shipment/readiness/C
 import ArInvoiceListPage from './pages/ar-invoice/ArInvoiceListPage';
 import ArInvoiceDetailPage from './pages/ar-invoice/ArInvoiceDetailPage';
 import ArInvoiceReadinessPage from './pages/ar-invoice/readiness/ArInvoiceReadinessPage';
+import ArReceiptListPage from './pages/ar-receipt/ArReceiptListPage';
+import ArReceiptDetailPage from './pages/ar-receipt/ArReceiptDetailPage';
+import ArReceiptReadinessPage from './pages/ar-receipt/readiness/ArReceiptReadinessPage';
 import ConversationAIPage from './pages/conversation-ai/ConversationAIPage';
 import AiOfficeMarketingPage from './pages/ai-office-marketing/AiOfficeMarketingPage';
 
@@ -165,6 +168,7 @@ function AppContent() {
     location.pathname.startsWith('/delivery-schedule') ||
     location.pathname.startsWith('/customer-shipment') ||
     location.pathname.startsWith('/ar-invoice') ||
+    location.pathname.startsWith('/ar-receipt') ||
     location.pathname.startsWith('/procurement-report') ||
     location.pathname.startsWith('/purchase-order-report') ||
     location.pathname.startsWith('/material-receipt-reports') ||
@@ -336,6 +340,38 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <ApPaymentReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ar-receipt"
+              element={
+                <ProtectedRoute>
+                  <ArReceiptListPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ar-receipt/new"
+              element={
+                <ProtectedRoute>
+                  <ArReceiptDetailPage key="new" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ar-receipt/readiness"
+              element={
+                <ProtectedRoute>
+                  <ArReceiptReadinessPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ar-receipt/:id"
+              element={
+                <ProtectedRoute>
+                  <ArReceiptDetailPage />
                 </ProtectedRoute>
               }
             />
