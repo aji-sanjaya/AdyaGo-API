@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Select from '../../../components/ui/SmartSelect';
@@ -100,7 +101,7 @@ const normalizeOptions = (raw) => {
 
 export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session } = useAuth();
   const { isDark } = useTheme();
 
@@ -132,7 +133,11 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
   const userId = session?.user?.id || session?.user?.userId || 0;
 
   // Active tab state
-  const [activeTab, setActiveTab] = useState('header');
+  const validTabs = ['header', 'lines', 'requisitions', 'receipts', 'attachments', 'chat', 'changelog'];
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    validTabs.includes(initialTabParam) ? initialTabParam : 'header'
+  );
 
   // Master options state
   const [options, setOptions] = useState(null);
@@ -1096,6 +1101,14 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
       setSelectedLineForEdit(null);
     }
     setActiveTab(newTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', newTab);
+        return next;
+      },
+      { replace: true }
+    );
 
     if (!isNew && targetId) {
       if (newTab === 'attachments') {
@@ -1110,8 +1123,17 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
           setTimeout(() => setTabLoading(false), Math.max(0, 200 - elapsed));
         }
       } else if (newTab === 'lines') {
-        ensureOptionsLoaded();
-        loadOrderLines();
+        setTabLoading(true);
+        const startTime = Date.now();
+        try {
+          ensureOptionsLoaded();
+          await loadOrderLines(true);
+        } catch (err) {
+          console.error('Failed to retrieve order lines on tab switch:', err);
+        } finally {
+          const elapsed = Date.now() - startTime;
+          setTimeout(() => setTabLoading(false), Math.max(0, 250 - elapsed));
+        }
       } else if (newTab === 'header') {
         setTabLoading(true);
         const startTime = Date.now();
@@ -1125,6 +1147,17 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
         } finally {
           const elapsed = Date.now() - startTime;
           setTimeout(() => setTabLoading(false), Math.max(0, 200 - elapsed));
+        }
+      } else {
+        setTabLoading(true);
+        const startTime = Date.now();
+        try {
+          await orderApi.getOrderCounts(targetId);
+        } catch (err) {
+          console.error('Failed to refresh tab counts on switch:', err);
+        } finally {
+          const elapsed = Date.now() - startTime;
+          setTimeout(() => setTabLoading(false), Math.max(0, 250 - elapsed));
         }
       }
       // Note: 'chat', 'requisitions', 'receipts', and 'changelog' tabs are self-contained
@@ -1594,9 +1627,24 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
 
             {/* Tab Loading Overlay */}
             {tabLoading && (
-              <div className="p-12 flex flex-col items-center justify-center">
-                <Loader2 className="w-8 h-8 text-cyan-400 animate-spin mb-3" />
-                <p className="text-xs font-mono text-slate-400">Refreshing tab contents...</p>
+              <div className="py-16">
+                <PageLoader
+                  message={
+                    activeTab === 'lines'
+                      ? 'Refreshing Order Lines...'
+                      : activeTab === 'attachments'
+                      ? 'Refreshing Attachments...'
+                      : activeTab === 'requisitions'
+                      ? 'Loading Linked Requisitions...'
+                      : activeTab === 'receipts'
+                      ? 'Loading Linked Receipts...'
+                      : activeTab === 'chat'
+                      ? 'Loading Discussion...'
+                      : activeTab === 'changelog'
+                      ? 'Loading Audit Logs...'
+                      : 'Refreshing Header Details...'
+                  }
+                />
               </div>
             )}
 
@@ -2942,9 +2990,13 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
             (fileName || '').toLowerCase().endsWith(ext)
           );
 
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200 font-mono">
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[115] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200 font-mono"
+            onClick={() => setPreviewAttachment(null)}
+          >
             <div
+              onClick={(e) => e.stopPropagation()}
               className={`w-full ${
                 isPdf ? 'max-w-6xl h-[92vh]' : 'max-w-4xl max-h-[90vh]'
               } flex flex-col rounded-2xl border shadow-2xl overflow-hidden transition-all ${
@@ -3044,7 +3096,8 @@ export default function CreatePurchaseOrderPage({ documentIdParam: propDocId }) 
                 )}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 

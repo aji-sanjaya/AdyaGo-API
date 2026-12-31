@@ -88,7 +88,7 @@ const fmtMoney = (val, cur = 'IDR', precision = 2) => `${cur} ${fmtNum(val, prec
 
 export default function ApInvoiceDetailPage({ isNew = false }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session } = useAuth();
   const { isDark } = useTheme();
 
@@ -101,7 +101,12 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
   const invoiceId = !isNew && rawDocId ? decryptDocumentId(rawDocId) : null;
   const isCreateMode = isNew || !invoiceId;
 
-  const [activeTab, setActiveTab] = useState('header');
+  const validTabs = ['header', 'lines', 'orders', 'receipts', 'journals', 'attachments', 'chat', 'changelog'];
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    validTabs.includes(initialTabParam) ? initialTabParam : 'header'
+  );
+  const [tabLoading, setTabLoading] = useState(false);
   const [counts, setCounts] = useState({ lines: 0, orders: 0, receipts: 0, attachments: 0, chats: 0, changelogs: 0 });
   const [linkedOrders, setLinkedOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -329,10 +334,36 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
     }
   }, [invoiceId]);
 
-  const handleTabChange = (nextTab) => {
+  useEffect(() => {
+    if (invoiceId && activeTab !== 'header' && activeTab !== 'lines') {
+      loadTabData(activeTab);
+    }
+  }, [invoiceId, activeTab, loadTabData]);
+
+  const handleTabChange = async (nextTab) => {
+    if (nextTab === activeTab) return;
     setActiveTab(nextTab);
-    if (nextTab !== 'header' && nextTab !== 'lines') {
-      loadTabData(nextTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true }
+    );
+    if (!isCreateMode && invoiceId) {
+      setTabLoading(true);
+      const startTime = Date.now();
+      try {
+        if (nextTab === 'header' || nextTab === 'lines') {
+          await apInvoiceApi.getDetail(invoiceId).catch(() => null);
+        } else {
+          await loadTabData(nextTab);
+        }
+      } finally {
+        const elapsed = Date.now() - startTime;
+        setTimeout(() => setTabLoading(false), Math.max(0, 250 - elapsed));
+      }
     }
   };
 
@@ -1027,6 +1058,30 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
             </nav>
           </div>
 
+          {tabLoading ? (
+            <div className="py-16">
+              <PageLoader
+                message={
+                  activeTab === 'lines'
+                    ? 'Refreshing Invoice Lines...'
+                    : activeTab === 'orders'
+                    ? 'Loading Linked Purchase Orders...'
+                    : activeTab === 'receipts'
+                    ? 'Loading Linked Receipts...'
+                    : activeTab === 'journals'
+                    ? 'Loading Accounting Journals...'
+                    : activeTab === 'attachments'
+                    ? 'Refreshing Attachments...'
+                    : activeTab === 'chat'
+                    ? 'Loading Discussion...'
+                    : activeTab === 'changelog'
+                    ? 'Loading Audit Logs...'
+                    : 'Refreshing Header Details...'
+                }
+              />
+            </div>
+          ) : (
+            <>
           {/* TAB 1: Header Details (Horizontal 2-Column Sections matching /material-receipts) */}
           {activeTab === 'header' && (
             <form onSubmit={handleSaveHeader} className="p-6 sm:p-8 space-y-6">
@@ -2226,6 +2281,8 @@ export default function ApInvoiceDetailPage({ isNew = false }) {
               onRefresh={() => loadTabData('changelog')}
               isDark={isDark}
             />
+          )}
+            </>
           )}
         </div>
       </motion.div>

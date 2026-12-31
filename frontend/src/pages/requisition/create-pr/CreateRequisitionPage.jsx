@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Select from 'react-select';
@@ -68,7 +69,7 @@ import PdfJsViewer from '../../../components/common/PdfJsViewer';
 
 export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session } = useAuth();
   const { isDark } = useTheme();
 
@@ -100,7 +101,11 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
   const userId = session?.user?.id || session?.user?.userId || 0;
 
   // Active tab state
-  const [activeTab, setActiveTab] = useState('header');
+  const validTabs = ['header', 'lines', 'attachments', 'chat', 'order', 'changelog'];
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    validTabs.includes(initialTabParam) ? initialTabParam : 'header'
+  );
 
   // Master options state
   const [options, setOptions] = useState(null);
@@ -891,6 +896,14 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
       setSelectedLineForEdit(null);
     }
     setActiveTab(newTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', newTab);
+        return next;
+      },
+      { replace: true }
+    );
 
     // Refresh record data from backend when switching tabs (only for inline tabs)
     if (!isNew && targetId) {
@@ -932,9 +945,18 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
           const elapsed = Date.now() - startTime;
           setTimeout(() => setTabLoading(false), Math.max(0, 200 - elapsed));
         }
+      } else {
+        setTabLoading(true);
+        const startTime = Date.now();
+        try {
+          await requisitionApi.getRequisitionCounts(targetId);
+        } catch (err) {
+          console.error('Failed to refresh tab data on switch:', err);
+        } finally {
+          const elapsed = Date.now() - startTime;
+          setTimeout(() => setTabLoading(false), Math.max(0, 250 - elapsed));
+        }
       }
-      // Note: 'chat', 'order', and 'changelog' tabs are self-contained components with their own
-      // loaders and fetch lifecycle. Bypassing redundant parent fetch avoids duplicate API hits.
     }
   };
 
@@ -1655,25 +1677,22 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
 
             {/* Card Body with Tab Loading Effect */}
             {tabLoading ? (
-              <div className="p-12 sm:p-20 flex flex-col items-center justify-center min-h-[380px] space-y-4 animate-fadeIn font-mono">
-                <div className="relative">
-                  <div className="w-12 h-12 rounded-full border-2 border-cyan-500/20 border-t-cyan-400 animate-spin" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <RefreshCw className="w-5 h-5 text-cyan-400 animate-pulse" />
-                  </div>
-                </div>
-                <div className="text-center space-y-1.5">
-                  <p
-                    className={`text-xs font-bold uppercase tracking-wider ${
-                      isDark ? 'text-slate-200' : 'text-slate-800'
-                    }`}
-                  >
-                    Loading {activeTab === 'header' ? 'Header Details' : activeTab === 'lines' ? 'Requisition Lines' : activeTab === 'attachments' ? 'Attachments' : activeTab === 'chat' ? 'Discussions' : activeTab === 'order' ? 'Linked Orders' : 'Change Log'}...
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Retrieving latest real-time ERP data from backend
-                  </p>
-                </div>
+              <div className="py-16">
+                <PageLoader
+                  message={
+                    activeTab === 'lines'
+                      ? 'Refreshing Requisition Lines...'
+                      : activeTab === 'attachments'
+                      ? 'Refreshing Attachments...'
+                      : activeTab === 'chat'
+                      ? 'Loading Discussion...'
+                      : activeTab === 'order'
+                      ? 'Loading Linked Orders...'
+                      : activeTab === 'changelog'
+                      ? 'Loading Audit Logs...'
+                      : 'Refreshing Header Details...'
+                  }
+                />
               </div>
             ) : (
               <>
@@ -3059,9 +3078,13 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
         const fileName = previewAttachment.file_name || previewAttachment.filename;
         const fileSize = previewAttachment.file_size || previewAttachment.filesize;
 
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[115] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+            onClick={() => setPreviewAttachment(null)}
+          >
             <div
+              onClick={(e) => e.stopPropagation()}
               className={`w-full ${
                 isPdf ? 'max-w-6xl h-[92vh]' : 'max-w-4xl max-h-[90vh]'
               } rounded-2xl border shadow-2xl flex flex-col overflow-hidden font-mono transition-all ${
@@ -3163,7 +3186,8 @@ export default function CreateRequisitionPage({ documentIdParam: propDocId }) {
                 )}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 

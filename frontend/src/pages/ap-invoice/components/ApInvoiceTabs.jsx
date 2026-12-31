@@ -1,8 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { apInvoiceApi } from '../../../api/apInvoice';
 import { encryptDocumentId } from '../../../utils/crypto';
 import ConfirmDeleteModal from '../../../components/common/ConfirmDeleteModal';
+import PdfJsViewer from '../../../components/common/PdfJsViewer';
 import {
   ShoppingBag,
   PackageCheck,
@@ -596,21 +598,33 @@ export function ApInvoiceAttachmentsTab({
       {/* Full-Screen Preview Modal */}
       {previewItem &&
         createPortal(
-          <div className="fixed inset-0 z-[100] w-screen h-screen bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className={`w-full max-w-4xl h-[85vh] rounded-2xl border overflow-hidden flex flex-col shadow-2xl ${isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+          <div
+            className="fixed inset-0 z-[115] w-screen h-screen bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+            onClick={closePreview}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-6xl h-[90vh] rounded-2xl border overflow-hidden flex flex-col shadow-2xl font-mono ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'}`}
+            >
               <div className={`px-5 py-3.5 border-b flex items-center justify-between ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                <span className="text-xs font-mono font-bold truncate">{previewItem.file_name}</span>
-                <button type="button" onClick={closePreview} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 cursor-pointer">
+                <span className="text-xs font-bold truncate">{previewItem.file_name}</span>
+                <button
+                  type="button"
+                  onClick={closePreview}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 bg-slate-950/90 flex items-center justify-center overflow-auto p-4">
+              <div className="flex-1 min-h-0 bg-slate-950/30 flex items-center justify-center overflow-auto">
                 {previewLoading ? (
                   <Loader2 className="w-8 h-8 animate-spin text-cyan-400" />
                 ) : previewItem.is_pdf || previewItem.file_name?.toLowerCase().endsWith('.pdf') ? (
-                  <iframe src={previewItem.url} title={previewItem.file_name} className="w-full h-full rounded-lg bg-white" />
+                  <div className="w-full h-full">
+                    <PdfJsViewer url={previewItem.url} fileName={previewItem.file_name} />
+                  </div>
                 ) : (
-                  <img src={previewItem.url} alt={previewItem.file_name} className="max-w-full max-h-full object-contain rounded-lg" />
+                  <img src={previewItem.url} alt={previewItem.file_name} className="max-h-[75vh] max-w-full object-contain rounded-lg p-4" />
                 )}
               </div>
             </div>

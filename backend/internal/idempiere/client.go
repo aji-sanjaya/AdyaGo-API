@@ -174,7 +174,11 @@ func (c *Client) PostProcess(token string, processSlug string, payload interface
 }
 
 func (c *Client) PutModel(token string, modelPath string, id int, payload interface{}) (map[string]interface{}, error) {
-	url := fmt.Sprintf("%s/models/%s/%d", c.baseURL, modelPath, id)
+	return c.PutEndpoint(token, fmt.Sprintf("models/%s/%d", modelPath, id), payload)
+}
+
+func (c *Client) PutEndpoint(token string, endpoint string, payload interface{}) (map[string]interface{}, error) {
+	url := fmt.Sprintf("%s/%s", c.baseURL, endpoint)
 
 	var result map[string]interface{}
 	req := c.client.R().

@@ -87,14 +87,39 @@ const getStatusBadge = (status, isDark) => {
 
 export default function ApPaymentDetailPage({ isCreate = false }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session } = useAuth();
   const { isDark } = useTheme();
 
   const rawDocParam = searchParams.get('documentID');
   const paymentId = !isCreate && rawDocParam ? Number(decryptDocumentId(rawDocParam)) : null;
 
-  const [activeTab, setActiveTab] = useState('header');
+  const validTabs = ['header', 'allocate', 'journals', 'attachments', 'discussion', 'audit'];
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    validTabs.includes(initialTabParam) ? initialTabParam : 'header'
+  );
+  const [tabLoading, setTabLoading] = useState(false);
+
+  const handleTabChange = async (nextTab) => {
+    if (nextTab === activeTab) return;
+    setActiveTab(nextTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true }
+    );
+    if (!paymentId) return;
+    setTabLoading(true);
+    try {
+      await loadData(true);
+    } finally {
+      setTabLoading(false);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -579,7 +604,7 @@ export default function ApPaymentDetailPage({ isCreate = false }) {
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => handleTabChange(tab.id)}
                       title={tab.label}
                       className={`whitespace-nowrap py-3.5 px-1 border-b-2 text-xs font-mono font-semibold flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer ${
                         active
@@ -600,6 +625,27 @@ export default function ApPaymentDetailPage({ isCreate = false }) {
               </nav>
             </div>
 
+            {/* Tab Content Area */}
+            {tabLoading ? (
+              <div className="py-16">
+                <PageLoader
+                  message={
+                    activeTab === 'allocate'
+                      ? 'Refreshing Allocations...'
+                      : activeTab === 'journals'
+                      ? 'Loading Accounting Journals...'
+                      : activeTab === 'attachments'
+                      ? 'Loading Attachments...'
+                      : activeTab === 'discussion'
+                      ? 'Loading Discussion...'
+                      : activeTab === 'audit'
+                      ? 'Loading Audit Logs...'
+                      : 'Refreshing Payment Header...'
+                  }
+                />
+              </div>
+            ) : (
+              <>
             {/* TAB: HEADER DETAILS */}
             {activeTab === 'header' && (
               <div className="p-6 sm:p-8 space-y-6">
@@ -1647,6 +1693,8 @@ export default function ApPaymentDetailPage({ isCreate = false }) {
 
             {/* TAB: AUDIT LOGS */}
             {activeTab === 'audit' && paymentId && <PaymentAuditLogsTab paymentId={paymentId} isDark={isDark} />}
+              </>
+            )}
           </div>
         </div>
       )}

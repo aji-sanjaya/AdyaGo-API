@@ -16,6 +16,7 @@ import (
 	"factoryhub-go/internal/appayment"
 	"factoryhub-go/internal/customerrecapshipment"
 	"factoryhub-go/internal/deliveryoutstanding"
+	"factoryhub-go/internal/approvalpr"
 	"factoryhub-go/internal/salescosting"
 	"factoryhub-go/internal/spplist"
 	"factoryhub-go/internal/procurementreport"
@@ -135,6 +136,10 @@ func main() {
 	salesCostingService := salescosting.NewService(dbInstance)
 	salesCostingHandler := salescosting.NewHandler(salesCostingService)
 
+	// Initialize Approval PR module
+	approvalPrService := approvalpr.NewService(dbInstance, idempiereClient)
+	approvalPrHandler := approvalpr.NewHandler(approvalPrService)
+
 	// Initialize Purchase Order Report module
 	poReportService := poreport.NewService(dbInstance)
 	poReportHandler := poreport.NewHandler(poReportService)
@@ -215,6 +220,7 @@ func main() {
 		customerRecapShipmentHandler.RegisterRoutes(protected)
 		sppListHandler.RegisterRoutes(protected)
 		salesCostingHandler.RegisterRoutes(protected)
+		approvalPrHandler.RegisterRoutes(protected)
 		poReportHandler.RegisterRoutes(protected)
 		receiptReportHandler.RegisterRoutes(protected)
 		agingAPHandler.RegisterRoutes(protected)

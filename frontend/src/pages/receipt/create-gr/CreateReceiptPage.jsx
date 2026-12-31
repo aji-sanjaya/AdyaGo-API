@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Select from '../../../components/ui/SmartSelect';
@@ -106,7 +107,7 @@ function formatAttachmentDate(val) {
 
 export default function CreateReceiptPage({ documentIdParam }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session } = useAuth();
   const { isDark } = useTheme();
 
@@ -133,7 +134,11 @@ export default function CreateReceiptPage({ documentIdParam }) {
   const customSelectStyles = useMemo(() => getCustomSelectStyles(isDark), [isDark]);
 
   // Tabs & Loading States
-  const [activeTab, setActiveTab] = useState('header');
+  const validTabs = ['header', 'lines', 'orders', 'journals', 'attachments', 'chat', 'changelog'];
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    validTabs.includes(initialTabParam) ? initialTabParam : 'header'
+  );
   const [loading, setLoading] = useState(true);
   const [tabLoading, setTabLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -464,16 +469,35 @@ export default function CreateReceiptPage({ documentIdParam }) {
     };
   }, [previewAttachment, targetId]);
 
-  const handleTabChange = (nextTab) => {
+  const handleTabChange = async (nextTab) => {
     if (nextTab === activeTab) return;
     setActiveTab(nextTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true }
+    );
     setShowLineForm(false);
     setSelectedLineForEdit(null);
     if (!isNew && targetId) {
-      if (nextTab === 'attachments') {
-        loadAttachments();
-      } else if (nextTab === 'lines') {
-        refreshReceiptLines();
+      setTabLoading(true);
+      const startTime = Date.now();
+      try {
+        if (nextTab === 'attachments') {
+          await loadAttachments();
+        } else if (nextTab === 'lines') {
+          await refreshReceiptLines();
+        } else {
+          await receiptApi.getCounts(targetId);
+        }
+      } catch (err) {
+        console.error('Failed to refresh tab data on switch:', err);
+      } finally {
+        const elapsed = Date.now() - startTime;
+        setTimeout(() => setTabLoading(false), Math.max(0, 250 - elapsed));
       }
     }
   };
@@ -1287,9 +1311,24 @@ export default function CreateReceiptPage({ documentIdParam }) {
 
             {/* Tab Loading Overlay */}
             {tabLoading && (
-              <div className="p-12 flex flex-col items-center justify-center">
-                <Loader2 className="w-8 h-8 text-cyan-400 animate-spin mb-3" />
-                <p className="text-xs font-mono text-slate-400">Refreshing tab contents...</p>
+              <div className="py-16">
+                <PageLoader
+                  message={
+                    activeTab === 'lines'
+                      ? 'Refreshing Receipt Lines...'
+                      : activeTab === 'orders'
+                      ? 'Loading Linked Purchase Orders...'
+                      : activeTab === 'journals'
+                      ? 'Loading Accounting Journals...'
+                      : activeTab === 'attachments'
+                      ? 'Refreshing Attachments...'
+                      : activeTab === 'chat'
+                      ? 'Loading Discussion...'
+                      : activeTab === 'changelog'
+                      ? 'Loading Audit Logs...'
+                      : 'Refreshing Header Details...'
+                  }
+                />
               </div>
             )}
 
@@ -2493,9 +2532,13 @@ export default function CreateReceiptPage({ documentIdParam }) {
               (fileName || '').toLowerCase().endsWith(ext)
             );
 
-          return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200 font-mono">
+          return createPortal(
+            <div
+              className="fixed inset-0 z-[115] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200 font-mono"
+              onClick={() => setPreviewAttachment(null)}
+            >
               <div
+                onClick={(e) => e.stopPropagation()}
                 className={`w-full ${
                   isPdf ? 'max-w-6xl h-[92vh]' : 'max-w-4xl max-h-[90vh]'
                 } flex flex-col rounded-2xl border shadow-2xl overflow-hidden transition-all ${
@@ -2596,7 +2639,8 @@ export default function CreateReceiptPage({ documentIdParam }) {
                   )}
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body
           );
         })()}
 

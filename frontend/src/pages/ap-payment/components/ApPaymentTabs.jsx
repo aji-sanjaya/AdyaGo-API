@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { apPaymentApi } from '../../../api/apPayment';
 import { idempiereConfig } from '../../../config/idempiere';
 import ConfirmDeleteModal from '../../../components/common/ConfirmDeleteModal';
+import PdfJsViewer from '../../../components/common/PdfJsViewer';
 import OrderChatTab from '../../order/create-po/components/OrderChatTab';
 import { ApInvoiceAuditLogsTab } from '../../ap-invoice/components/ApInvoiceTabs';
 import {
@@ -671,20 +672,18 @@ export function PaymentAttachmentsTab({ paymentId, isDark, isReadOnly, onCountCh
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 bg-slate-950/90 flex items-center justify-center overflow-auto p-4">
+              <div className="flex-1 min-h-0 bg-slate-950/30 flex items-center justify-center overflow-auto">
                 {previewLoading ? (
                   <Loader2 className="w-8 h-8 animate-spin text-cyan-400" />
                 ) : previewItem.name?.toLowerCase().endsWith('.pdf') ? (
-                  <iframe
-                    src={previewItem.url}
-                    title={previewItem.name}
-                    className="w-full h-full rounded-lg bg-white"
-                  />
+                  <div className="w-full h-full">
+                    <PdfJsViewer url={previewItem.url} fileName={previewItem.name} />
+                  </div>
                 ) : (
                   <img
                     src={previewItem.url}
                     alt={previewItem.name}
-                    className="max-w-full max-h-full object-contain rounded-lg"
+                    className="max-h-[75vh] max-w-full object-contain rounded-lg p-4"
                   />
                 )}
               </div>

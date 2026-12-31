@@ -37,6 +37,7 @@ import MaterialReceiptReportPage from './pages/material-receipt-report/MaterialR
 import AgingApReportPage from './pages/aging-ap-report/AgingApReportPage';
 import AgingArReportPage from './pages/aging-ar-report/AgingArReportPage';
 import SalesCostingPage from './pages/sales-costing/SalesCostingPage';
+import ApprovalPrPage from './pages/approval-pr/ApprovalPrPage';
 import SalesOrderListPage from './pages/sales-order/SalesOrderListPage';
 import SalesOrderDetailPage from './pages/sales-order/SalesOrderDetailPage';
 import SalesOrderReadinessPage from './pages/sales-order/readiness/SalesOrderReadinessPage';
@@ -180,6 +181,7 @@ function AppContent() {
     location.pathname.startsWith('/spp-list') ||
     location.pathname.startsWith('/aging-ar-invoice-report') ||
     location.pathname.startsWith('/sales-costing') ||
+    location.pathname.startsWith('/approval-pr') ||
     location.pathname.startsWith('/purchase-order-report') ||
     location.pathname.startsWith('/material-receipt-reports') ||
     location.pathname.startsWith('/aging-ap-invoice-report') ||
@@ -494,6 +496,14 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <SalesCostingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/approval-pr"
+              element={
+                <ProtectedRoute>
+                  <ApprovalPrPage />
                 </ProtectedRoute>
               }
             />
