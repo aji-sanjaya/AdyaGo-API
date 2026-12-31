@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import AiChartBlock, { tryParseChartSpec } from './AiChartBlock';
 import {
   Send,
   Bot,
@@ -847,42 +849,49 @@ function MessageBubble({
       ),
       table: ({ children }) => (
         <div
-          className={`my-2.5 rounded-xl border overflow-x-auto ${
-            isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-white'
+          className={`my-3 rounded-2xl border overflow-x-auto shadow-sm ${
+            isDark ? 'border-slate-800 bg-slate-950/70' : 'border-slate-200/90 bg-white'
           }`}
         >
-          <table className="min-w-full text-xs border-collapse">{children}</table>
+          <table className="min-w-full text-xs border-collapse tabular-nums">{children}</table>
         </div>
       ),
       thead: ({ children }) => (
         <thead
           className={
             isDark
-              ? 'bg-slate-800/80 text-slate-200 border-b border-slate-700'
-              : 'bg-slate-100 text-slate-700 border-b border-slate-200'
+              ? 'bg-slate-900/95 text-slate-300 border-b border-slate-700/80'
+              : 'bg-slate-50 text-slate-600 border-b border-slate-200'
           }
         >
           {children}
         </thead>
       ),
+      tbody: ({ children }) => (
+        <tbody className={`divide-y ${isDark ? 'divide-slate-800/70' : 'divide-slate-100'}`}>
+          {children}
+        </tbody>
+      ),
       th: ({ children }) => (
-        <th className="px-3 py-2 text-left font-semibold whitespace-nowrap">
+        <th className="px-3.5 py-2.5 text-left text-[10px] font-mono uppercase tracking-wider font-bold whitespace-nowrap">
           {children}
         </th>
       ),
       tr: ({ children }) => (
         <tr
-          className={
+          className={`transition-colors ${
             isDark
-              ? 'border-b border-slate-800/60 last:border-b-0'
-              : 'border-b border-slate-100 last:border-b-0'
-          }
+              ? 'even:bg-slate-900/35 hover:bg-slate-800/50'
+              : 'even:bg-slate-50/50 hover:bg-blue-50/40'
+          }`}
         >
           {children}
         </tr>
       ),
       td: ({ children }) => (
-        <td className="px-3 py-2 align-top">{children}</td>
+        <td className={`px-3.5 py-2.5 align-top whitespace-nowrap ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+          {children}
+        </td>
       ),
       pre: ({ children }) => <div className="my-2">{children}</div>,
       code: ({ className, children }) => {
@@ -890,9 +899,14 @@ function MessageBubble({
         const codeStr = String(children ?? '');
         const isBlock = Boolean(match) || codeStr.includes('\n');
         if (isBlock) {
+          const lang = (match?.[1] || 'code').toLowerCase();
+          const chartSpec = tryParseChartSpec(codeStr, lang);
+          if (chartSpec) {
+            return <AiChartBlock spec={chartSpec} isDark={isDark} />;
+          }
           return (
             <CodeBlock
-              language={match?.[1] || 'code'}
+              language={lang}
               code={codeStr.replace(/\n$/, '')}
               isDark={isDark}
             />
@@ -1022,7 +1036,7 @@ function MessageBubble({
             </p>
           ) : (
             <div className="min-w-0 break-words">
-              <ReactMarkdown components={markdownComponents}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                 {message.content}
               </ReactMarkdown>
             </div>
