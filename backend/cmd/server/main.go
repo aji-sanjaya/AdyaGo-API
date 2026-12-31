@@ -14,10 +14,15 @@ import (
 	"factoryhub-go/internal/aioffice"
 	"factoryhub-go/internal/apinvoice"
 	"factoryhub-go/internal/appayment"
+	"factoryhub-go/internal/customerrecapshipment"
+	"factoryhub-go/internal/deliveryoutstanding"
+	"factoryhub-go/internal/salescosting"
+	"factoryhub-go/internal/spplist"
 	"factoryhub-go/internal/procurementreport"
 	"factoryhub-go/internal/poreport"
 	"factoryhub-go/internal/receiptreport"
 	"factoryhub-go/internal/agingap"
+	"factoryhub-go/internal/agingar"
 	"factoryhub-go/internal/auth"
 	"factoryhub-go/internal/dashboard"
 	"factoryhub-go/internal/database"
@@ -114,6 +119,22 @@ func main() {
 	procReportService := procurementreport.NewService(dbInstance)
 	procReportHandler := procurementreport.NewHandler(procReportService)
 
+	// Initialize Delivery Outstanding Report module
+	deliveryOutstandingService := deliveryoutstanding.NewService(dbInstance)
+	deliveryOutstandingHandler := deliveryoutstanding.NewHandler(deliveryOutstandingService)
+
+	// Initialize Customer Recap Shipment Report module
+	customerRecapShipmentService := customerrecapshipment.NewService(dbInstance)
+	customerRecapShipmentHandler := customerrecapshipment.NewHandler(customerRecapShipmentService)
+
+	// Initialize SPP List module
+	sppListService := spplist.NewService(dbInstance, idempiereClient)
+	sppListHandler := spplist.NewHandler(sppListService)
+
+	// Initialize Sales Costing module
+	salesCostingService := salescosting.NewService(dbInstance)
+	salesCostingHandler := salescosting.NewHandler(salesCostingService)
+
 	// Initialize Purchase Order Report module
 	poReportService := poreport.NewService(dbInstance)
 	poReportHandler := poreport.NewHandler(poReportService)
@@ -125,6 +146,9 @@ func main() {
 	// Initialize Aging AP Invoice Report module
 	agingAPService := agingap.NewService(dbInstance)
 	agingAPHandler := agingap.NewHandler(agingAPService)
+
+	agingARService := agingar.NewService(dbInstance)
+	agingARHandler := agingar.NewHandler(agingARService)
 
 	// Initialize Notification module
 	notifService := notification.NewService(dbInstance)
@@ -187,9 +211,14 @@ func main() {
 		apInvoiceHandler.RegisterRoutes(protected)
 		apPaymentHandler.RegisterRoutes(protected)
 		procReportHandler.RegisterRoutes(protected)
+		deliveryOutstandingHandler.RegisterRoutes(protected)
+		customerRecapShipmentHandler.RegisterRoutes(protected)
+		sppListHandler.RegisterRoutes(protected)
+		salesCostingHandler.RegisterRoutes(protected)
 		poReportHandler.RegisterRoutes(protected)
 		receiptReportHandler.RegisterRoutes(protected)
 		agingAPHandler.RegisterRoutes(protected)
+		agingARHandler.RegisterRoutes(protected)
 		notifHandler.RegisterRoutes(protected)
 		aiHandler.RegisterRoutes(protected)
 		aiOfficeHandler.RegisterRoutes(protected)

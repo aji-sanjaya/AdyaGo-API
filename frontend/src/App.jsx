@@ -29,9 +29,14 @@ import ApPaymentListPage from './pages/ap-payment/ApPaymentListPage';
 import ApPaymentDetailPage from './pages/ap-payment/ApPaymentDetailPage';
 import ApPaymentReadinessPage from './pages/ap-payment/readiness/ApPaymentReadinessPage';
 import ProcurementReportPage from './pages/procurement-report/ProcurementReportPage';
+import DeliveryOutstandingPage from './pages/delivery-outstanding/DeliveryOutstandingPage';
+import CustomerRecapShipmentPage from './pages/customer-recap-shipment/CustomerRecapShipmentPage';
+import SppListPage from './pages/spp-list/SppListPage';
 import PurchaseOrderReportPage from './pages/purchase-order-report/PurchaseOrderReportPage';
 import MaterialReceiptReportPage from './pages/material-receipt-report/MaterialReceiptReportPage';
 import AgingApReportPage from './pages/aging-ap-report/AgingApReportPage';
+import AgingArReportPage from './pages/aging-ar-report/AgingArReportPage';
+import SalesCostingPage from './pages/sales-costing/SalesCostingPage';
 import SalesOrderListPage from './pages/sales-order/SalesOrderListPage';
 import SalesOrderDetailPage from './pages/sales-order/SalesOrderDetailPage';
 import SalesOrderReadinessPage from './pages/sales-order/readiness/SalesOrderReadinessPage';
@@ -170,6 +175,11 @@ function AppContent() {
     location.pathname.startsWith('/ar-invoice') ||
     location.pathname.startsWith('/ar-receipt') ||
     location.pathname.startsWith('/procurement-report') ||
+    location.pathname.startsWith('/delivery-outstanding') ||
+    location.pathname.startsWith('/customer-recap-shipment') ||
+    location.pathname.startsWith('/spp-list') ||
+    location.pathname.startsWith('/aging-ar-invoice-report') ||
+    location.pathname.startsWith('/sales-costing') ||
     location.pathname.startsWith('/purchase-order-report') ||
     location.pathname.startsWith('/material-receipt-reports') ||
     location.pathname.startsWith('/aging-ap-invoice-report') ||
@@ -444,6 +454,46 @@ function AppContent() {
               element={
                 <ProtectedRoute>
                   <ProcurementReportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/delivery-outstanding"
+              element={
+                <ProtectedRoute>
+                  <DeliveryOutstandingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/customer-recap-shipment"
+              element={
+                <ProtectedRoute>
+                  <CustomerRecapShipmentPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/spp-list"
+              element={
+                <ProtectedRoute>
+                  <SppListPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/aging-ar-invoice-report"
+              element={
+                <ProtectedRoute>
+                  <AgingArReportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/sales-costing"
+              element={
+                <ProtectedRoute>
+                  <SalesCostingPage />
                 </ProtectedRoute>
               }
             />
